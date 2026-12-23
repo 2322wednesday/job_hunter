@@ -68,6 +68,8 @@ errors must be none. Then once by real taps on the buttons (Playwright), and loo
 Shapes one at a time: same as two before, same as three before (round 2 only), or different. 실전: 23 + 24 judged shapes
 *(reported)*, 3 s each, 0.3 s blank; one at random of the five sets of three shapes that the operator shows in its
 public video *(published)*, the outlines drawn anew.
+- Answers in one row as in the test *(reported)*: 다름 · 2 · 3. Its keys lie in the same order: Space, ←, → *(published)*.
+  In round 1 the 3 keeps its place, dashed and without effect, so that the 2 does not move under the thumb in round 2.
 
 ### promise — 약속 정하기 (`.gm-pr-`), unit %
 Three friends show one after another what they like; then choose what all three share. Four rounds, always in this
@@ -111,7 +113,8 @@ hamster hiding exactly there? 찾았다 / 놓쳤다, each with four degrees of c
   hamster cells and the two marked cells. Start: 1.5초, 적게, 5.
 - Phone: board as wide as fits (≈ 350 px). While judging, in the board's place one big tile in red or blue with a cat, also
   marked by a letter or shape for colour-blind eyes. Answer pad: **two columns**, left 놓쳤다, right 찾았다, a clear gap between;
-  four stacked bars each from 아주 확실 (top, strongest) to 잘 모름 (bottom, pale), each at least 52 px high.
+  four stacked bars each from 아주 확실 (top, strongest) to 잘 모름 (bottom, pale), each at least 52 px high. (The test has all
+  eight in one row *(reported)*; across a phone they would be under 44 px wide.)
 - parts: 적을 때(8마리까지), 많을 때, 빨강, 파랑. review: small boards of wrong questions with hamsters, red and blue cell.
 - tips: few → one figure or groups; many → remember the empty areas; ignore the cats until the colours come; say "빨강
   있음, 파랑 없음"; use the pale answers honestly when it is only a feeling.

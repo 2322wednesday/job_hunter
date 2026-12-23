@@ -9,6 +9,9 @@ import { EASY_SETS, SETS, ShapePic } from './shapes';
 import './nback.css';
 
 const NAME: Record<Answer, string> = { two: '2번째 전과 같음', three: '3번째 전과 같음', none: '다름' };
+/** the buttons from left to right, as their keys lie in the real test: Space, ←, → */
+const BUTTONS: readonly Answer[] = ['none', 'two', 'three'];
+const LABEL: Record<Answer, string> = { none: '다름', two: '2', three: '3' };
 /** after a mistake; round 1 compares with one shape only */
 const say = (right: Answer, back: 2 | 3): string => (right === 'two' ? '2번째 전과 같았어요' : right === 'three' ? '3번째 전과 같았어요' : back === 2 ? '2번째 전과 달랐어요' : '둘 다 아니었어요');
 /** how many shapes ago the same one came */
@@ -85,7 +88,7 @@ function Play({ t, mode, opts, onDone }: PlayProps) {
         const { back, shapes, answers } = block;
         setV({ back, shape: null, memo: true });
         t.hud({ label: real ? `${r + 1}라운드` : back === 2 ? '2번째 전' : '2·3번째 전', step: 0, of: shapes.length - back, right: real ? undefined : 0, endsAt: undefined });
-        await t.countdown(back === 2 ? '2번째 전 도형과 같은지 답해요' : '2번째 전, 3번째 전 도형과 같은지 답해요');
+        await t.countdown(back === 2 ? '2번째 전과 같으면 2를 눌러요' : '2번째 전과 같으면 2를,\n3번째 전과 같으면 3을 눌러요');
 
         const show = async (i: number) => {
           setV({ back, shape: shapes[i], memo: true });
@@ -159,18 +162,16 @@ function Play({ t, mode, opts, onDone }: PlayProps) {
           {v.shape === null ? '' : v.memo ? '기억해 두세요' : v.right ? (v.given === v.right ? '맞았어요' : say(v.right, v.back)) : v.given ? '답했어요' : ''}
         </p>
       </Board>
-      <Pad cols={v.back === 3 ? 2 : 1}>
-        <Tap disabled={off} look={look('two')} onTap={() => give('two')}>
-          2번째 전{v.back === 2 && '과 같아요'}
-        </Tap>
-        {v.back === 3 && (
-          <Tap disabled={off} look={look('three')} onTap={() => give('three')}>
-            3번째 전
-          </Tap>
-        )}
-        <Tap disabled={off} look={look('none')} onTap={() => give('none')} className="gm-wide">
-          다름
-        </Tap>
+      {/* 3 keeps its place in round 1: the other two must not move under the thumb when it wakes up */}
+      <Pad cols={3} className="gm-nb-pad">
+        {BUTTONS.map((a) => {
+          const asleep = a === 'three' && v.back === 2;
+          return (
+            <Tap key={a} disabled={off || asleep} look={asleep ? undefined : look(a)} onTap={() => give(a)} className={asleep ? 'gm-nb-asleep' : ''} aria-label={NAME[a]}>
+              {LABEL[a]}
+            </Tap>
+          );
+        })}
       </Pad>
     </>
   );
@@ -187,7 +188,7 @@ function Strip({ set, trials }: { set: number; trials: Trial[] }) {
           <li key={i} className={x.right && !ok ? 'bad' : ''}>
             <ShapePic set={set} i={x.shape} size={34} />
             <span>{x.right ? short[x.right] : '기억'}</span>
-            {x.right && !ok && <span className="gm-nb-mine">{x.given ? `내 답 ${short[x.given]}` : '답 없음'}</span>}
+            {x.right && !ok && <span className="gm-nb-mine">{x.given ? `내 답 ${LABEL[x.given]}` : '답 없음'}</span>}
           </li>
         );
       })}
@@ -218,8 +219,8 @@ const game: GameModule = {
   Guide: () => (
     <>
       <p>도형이 하나씩 나왔다 사라져요. 지금 도형이 앞에 나온 도형과 같은지 답해요.</p>
-      <Row shapes={[0, 1, 0]} from={0} to={2} say="두 번째 전과 같아요 → 2번째 전" />
-      <Row shapes={[2, 0, 1, 2]} from={0} to={3} say="세 번째 전과 같아요 → 3번째 전 (실전 2라운드)" />
+      <Row shapes={[0, 1, 0]} from={0} to={2} say="두 번째 전과 같아요 → 2" />
+      <Row shapes={[2, 0, 1, 2]} from={0} to={3} say="세 번째 전과 같아요 → 3 (실전 2라운드)" />
       <Row shapes={[0, 1, 2]} from={2} to={2} say="둘 다 아니에요 → 다름" />
       <p>처음 두 개(3번째 전도 물으면 세 개)는 기억만 해요. 답을 눌러도 도형은 정해진 시간 동안 그대로 있고, 시간 안에 답하지 않으면 틀린 것으로 세요.</p>
     </>
@@ -229,6 +230,7 @@ const game: GameModule = {
     '최근 두세 개의 이름을 이어 부르고, 새 도형이 나오면 맨 앞 이름을 버려요.',
     '바로 앞 도형과 같은 건 함정이에요. 답은 다름이에요.',
     '순서를 놓쳤으면 다름을 누르고, 다음 도형부터 새로 기억해요.',
+    '실제 시험에서는 키보드로 답해요. 스페이스가 다름, ←가 2번째 전, →가 3번째 전이고, 여기 버튼도 왼쪽부터 그 순서예요.',
   ],
   source: '규칙과 두 라운드 구성은 공개된 안내를 따랐어요. 한 도형에 3초, 23문제와 24문제는 응시 후기로 알려진 숫자예요.',
   Play,

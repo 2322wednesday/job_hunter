@@ -49,6 +49,17 @@
   border-color: var(--game-ink);
   color: var(--game-ink);
 }
+/* 다름 · 2 · 3 in one row */
+.gm-nb-pad .gm-tap {
+  min-height: 88px;
+  font-size: 26px;
+}
+/* no answer in round 1 */
+.gm-nb-pad .gm-tap.gm-nb-asleep {
+  border-style: dashed;
+  background: none;
+  opacity: 0.55;
+}
 .gm-nb-strip {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));

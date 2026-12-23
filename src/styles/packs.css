@@ -1,0 +1,197 @@
+/* Question packs (#/packs) and the one-line notice on 오늘 and 인적성 */
+.pk {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pk p {
+  line-height: 1.55;
+}
+/* the first thing under the top bar needs no extra space above */
+.pk > .topbar + section > .section-title:first-child {
+  margin-top: 0;
+}
+/* .li resets its borders, so .list's own lines do not show */
+.pk .list > * + * {
+  border-top: 1px solid var(--line);
+}
+.pk ::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+.pk-now {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pk-now .btn {
+  margin-top: 4px;
+}
+.pk-gap {
+  margin-top: 12px;
+}
+.pk-foot {
+  margin: 8px 2px 0;
+}
+.section-title + .pk-foot {
+  margin-top: 0;
+}
+.pk-block {
+  display: block;
+}
+.pk-mono {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.pk-error,
+.pk-bad {
+  color: var(--bad-ink);
+}
+.pk-error {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bad-soft);
+  font-size: 15px;
+}
+.pk .icon-btn:disabled {
+  opacity: 0.4;
+}
+.pk .li .icon-btn {
+  margin-right: -8px;
+}
+
+/* download */
+.pk-job {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pk-job ul {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-job li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pk-job-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+}
+.pk-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* connecting, step by step */
+.pk-repo {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pk-repo .btn {
+  flex: none;
+}
+.pk .empty .btn {
+  margin-top: 12px;
+}
+.pk-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: pk;
+}
+.pk-steps > li {
+  position: relative;
+  counter-increment: pk;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 0 0 42px;
+}
+.pk-steps > li::before {
+  content: counter(pk);
+  position: absolute;
+  left: 0;
+  top: 13px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--m-soft);
+  color: var(--m-ink);
+  font-weight: 800;
+  line-height: 30px;
+  text-align: center;
+}
+.pk-steps p:not(.pk-error) {
+  color: var(--ink-2);
+}
+.pk-steps b {
+  color: var(--ink);
+  font-weight: 750;
+}
+.pk-nb {
+  white-space: nowrap;
+}
+.pk-steps .btn {
+  margin-top: 6px;
+}
+.pk-steps .pk-copy {
+  margin-top: 0;
+}
+.pk-token {
+  position: relative;
+}
+.pk-token .input {
+  padding-right: 52px;
+}
+.pk-token .icon-btn {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+}
+.pk-safe {
+  display: flex;
+  gap: 10px;
+  margin-top: 8px;
+}
+.pk-safe svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* the notice */
+.pk-notice {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 650;
+}
+.pk-notice a {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px 6px 14px;
+}
+.pk-notice span {
+  flex: 1;
+}
+.pk-notice svg {
+  flex: none;
+}
+.pk-notice.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}

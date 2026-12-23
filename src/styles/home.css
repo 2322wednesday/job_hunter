@@ -1,0 +1,154 @@
+/* 오늘, and how to put the app on the home screen */
+.hm {
+  gap: 14px;
+}
+.hm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hm-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--line-2);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-weight: 750;
+}
+.hm-streak.on {
+  border: 1.5px solid transparent;
+  background: var(--apt-soft);
+  color: var(--apt-ink);
+}
+.hm-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 2px;
+}
+.hm-sec .section-title {
+  margin: 8px 2px;
+}
+.hm-sec {
+  padding-right: 2px;
+}
+.hm-wait {
+  min-height: 280px;
+}
+.hm-after {
+  margin: 10px 2px 0;
+}
+
+.hm-backup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.hm-backup:active {
+  background: var(--surface);
+}
+.hm-backup > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+
+/* .li takes the line away that .list draws between its rows */
+.hm-task + .hm-task {
+  border-top: 1px solid var(--line);
+}
+.hm-task {
+  min-height: 68px;
+}
+.hm-task-i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--m-soft);
+  color: var(--m-ink);
+}
+.hm-task-t,
+.hm-task-s,
+.hm-line {
+  display: block;
+}
+.hm-task-t {
+  font-weight: 700;
+  line-height: 1.4;
+}
+.hm-task-s {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.hm-go {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: var(--m-ink);
+}
+.hm-task.next .hm-go {
+  background: var(--m);
+  color: var(--m-on);
+  box-shadow: 0 3px 0 var(--m-edge);
+}
+.hm-task.done .hm-task-i {
+  background: var(--surface);
+  color: var(--ink-3);
+}
+.hm-task.done .hm-task-t {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.hm-task.done .hm-go {
+  color: var(--ok-ink);
+}
+
+.hm-install {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hm-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.hm-steps li {
+  position: relative;
+  padding-left: 36px;
+  counter-increment: step;
+}
+.hm-steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--m-soft);
+  color: var(--m-ink);
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 25px;
+  text-align: center;
+}
+.hm-key {
+  white-space: nowrap;
+}
+.hm-key svg {
+  vertical-align: -3px;
+}

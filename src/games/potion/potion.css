@@ -1,0 +1,263 @@
+/* blue and red of the potions, readable in both themes; shapes say the same */
+.gm-po,
+.gm-po-review,
+.gm-po-guide {
+  --po-blue: #3d7de6;
+  --po-red: #dc4155;
+}
+.gm-po [data-p='blue'],
+.gm-po-review [data-p='blue'],
+.gm-po-guide [data-p='blue'] {
+  --po: var(--po-blue);
+}
+.gm-po [data-p='red'],
+.gm-po-review [data-p='red'],
+.gm-po-guide [data-p='red'] {
+  --po: var(--po-red);
+}
+
+.gm-po {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gm-po-table {
+  flex: 1;
+  display: grid;
+  place-items: end center; /* close to the result */
+  min-height: 0;
+  margin: 14px 16px 12px;
+  container-type: size;
+}
+.gm-po-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: min(100cqw, 100cqh, 340px);
+  aspect-ratio: 1;
+}
+.gm-po-cards > div {
+  display: grid;
+  place-items: center;
+  border: 4px solid transparent;
+  border-radius: 18px;
+  background: var(--surface);
+}
+.gm-po-cards > [data-on] {
+  border-color: #f0ae2b;
+  background: color-mix(in srgb, #ffcf4d 30%, var(--card));
+}
+/* the lit cards and the potion share one colour: this mix made this potion */
+.gm-po-cards[data-p] > [data-on] {
+  border-color: var(--po);
+}
+.gm-po-cards .gm-po-thing {
+  width: 74%;
+}
+
+.gm-po-thing {
+  display: block;
+}
+.gm-po-thing .line {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.gm-po-thing .stalk {
+  stroke-width: 6;
+}
+.gm-po-thing:not([data-on]) * {
+  fill: var(--line-2);
+}
+.gm-po-thing:not([data-on]) .x {
+  display: none;
+}
+.gm-po-thing:not([data-on]) .stalk {
+  fill: none;
+  stroke: var(--line-2);
+}
+.gm-po-thing:not([data-on]) {
+  opacity: 0.55;
+}
+
+/* the result has its place all the time */
+.gm-po-out {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 84px;
+  margin: 0 16px 12px;
+  border: 3px solid var(--line);
+  border-radius: 18px;
+}
+.gm-po-out[data-p] {
+  border-color: var(--po);
+  background: color-mix(in srgb, var(--po) 14%, var(--card));
+}
+.gm-po-out b {
+  display: block;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.gm-po-verdict {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font-size: 13px;
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+.gm-po-verdict[data-ok] {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.gm-po-sofar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.gm-po-bottle {
+  flex: none;
+  display: block;
+}
+.gm-po-bottle .glass {
+  fill: var(--card);
+  stroke: var(--po);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.gm-po-bottle .juice {
+  fill: var(--po);
+}
+.gm-po-bottle .shine {
+  fill: #fff;
+  opacity: 0.55;
+}
+.gm-po-pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.gm-po-pips svg {
+  fill: var(--po);
+}
+
+.gm-po .gm-pad {
+  flex: none;
+}
+.gm-po .gm-po-key {
+  flex-direction: row;
+  gap: 10px;
+  height: 88px;
+  font-size: 19px;
+}
+.gm-po .gm-po-key:active:not([aria-disabled]),
+.gm-po .gm-po-key[data-look='on'] {
+  border-color: var(--po);
+  background: color-mix(in srgb, var(--po) 14%, var(--card));
+  color: var(--ink);
+}
+.gm-po .gm-po-key[aria-disabled]:not([data-look]) {
+  opacity: 0.6;
+}
+@media (max-height: 640px) {
+  .gm-po-table {
+    margin: 10px 16px 8px;
+  }
+  .gm-po-out {
+    height: 76px;
+    margin-bottom: 8px;
+  }
+  .gm-po .gm-po-key {
+    height: 72px;
+  }
+}
+
+.gm-po-mini {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5%;
+}
+.gm-po-mini i {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid transparent;
+  border-radius: 20%;
+  background: var(--surface);
+}
+.gm-po-mini > [data-on] {
+  border-color: #f0ae2b;
+  background: color-mix(in srgb, #ffcf4d 30%, var(--card));
+}
+.gm-po-mini svg {
+  width: 82%;
+  border: 0;
+  background: none;
+}
+
+.gm-po-review h3 {
+  margin: 18px 2px 6px;
+}
+.gm-po-review h3 .num {
+  color: var(--ink-3);
+}
+.gm-po-review ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.gm-po-review li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.gm-po-review li + li {
+  border-top: 1px solid var(--line);
+}
+.gm-po-review li > div {
+  flex: 1;
+}
+.gm-po-review [data-kind='missed'] b {
+  color: var(--bad-ink);
+}
+.gm-po-review [data-kind='found'] b {
+  color: var(--ok-ink);
+}
+.gm-po-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gm-po-guide {
+  margin: 14px 0;
+}
+.gm-po-makes {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gm-po-guide figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}

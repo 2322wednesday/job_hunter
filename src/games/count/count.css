@@ -1,0 +1,204 @@
+.gm-co {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gm-co-heads {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1fr;
+  height: 40px;
+  padding: 0 8px;
+}
+.gm-co-heads > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 16px;
+  font-weight: 700;
+}
+.gm-co-heads b {
+  font-size: 22px;
+}
+.gm-co-heads [data-more] {
+  color: var(--ok-ink);
+}
+.gm-co-mine {
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+  font-size: 13px;
+}
+
+/* two halves with a line between; the canvas lies over both and is drawn while it is hidden */
+.gm-co-pic {
+  position: relative;
+  flex: 0 1 min(112vw, 640px);
+  min-height: 0;
+  margin: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+}
+.gm-co-pic::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 1px);
+  background: var(--line-2);
+}
+.gm-co-pic[data-more]::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% + 1px) 0 0;
+  background: var(--ok-soft);
+}
+.gm-co-pic[data-more='right']::before {
+  inset: 0 0 0 calc(50% + 1px);
+}
+.gm-co-pic canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  font-family: var(--font);
+  opacity: 0;
+}
+.gm-co-pic canvas[data-on] {
+  opacity: 1;
+}
+.gm-co-say {
+  flex: none;
+  height: 24px;
+  margin: 8px 12px auto;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+/* a second line; the button below gives up as much, so that the picture stays */
+.gm-co-say span {
+  display: block;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 400;
+}
+.gm-co[data-fooled] .gm-co-say {
+  height: 42px;
+}
+.gm-co .gm-pad {
+  flex: none;
+  padding-top: 8px;
+}
+.gm-co-key {
+  height: 88px;
+  font-size: 22px;
+}
+.gm-co-next {
+  height: 84px;
+  margin-bottom: 4px;
+  font-size: 18px;
+}
+.gm-co[data-fooled] .gm-co-next {
+  height: 66px;
+}
+@media (max-height: 640px) {
+  .gm-co-heads {
+    height: 32px;
+  }
+  .gm-co-say {
+    margin-top: 4px;
+  }
+  .gm-co-key {
+    height: 72px;
+  }
+  .gm-co-next {
+    height: 68px;
+  }
+  .gm-co[data-fooled] .gm-co-next {
+    height: 50px;
+  }
+}
+
+.gm-co-review .list {
+  margin: 8px 0;
+}
+.gm-co-review .list:empty {
+  display: none;
+}
+.gm-co-review .gm-co-pic {
+  margin: 0 8px 12px;
+}
+.gm-co-row {
+  display: grid;
+  grid-template-columns: 2.6em 1fr 1fr auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  text-align: left;
+}
+.gm-co-row [data-more] {
+  color: var(--ok-ink);
+  font-weight: 700;
+}
+.gm-co-no {
+  color: var(--ink-3);
+}
+.gm-co-ans {
+  color: var(--bad-ink);
+  font-size: 13px;
+}
+
+.gm-co-guide {
+  max-width: 300px;
+  margin: 14px 0;
+}
+.gm-co-guide svg {
+  display: block;
+  width: 100%;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  fill: var(--ink);
+  font-weight: 500;
+}
+.gm-co-guide line {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+}
+.gm-co-guide > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.gm-co-guide span {
+  padding: 6px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+.gm-co-guide .on {
+  border-color: var(--game-ink);
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-co-guide figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}

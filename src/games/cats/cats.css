@@ -1,0 +1,343 @@
+/* 고양이 술래잡기. The board is as wide as fits; the answer pad always stands at the bottom. On short screens there is no
+   room for both: there the pad only comes when the board has gone (nothing can be answered before anyway). */
+.gm-ca {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: size;
+}
+.gm-ca-view {
+  padding: 8px 16px;
+}
+
+/* ---------------------------------------------------------------- the board */
+.gm-ca-field {
+  --ca-cell: #eadfcb;
+  display: grid;
+  gap: 1.6%;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.gm-ca-view .gm-ca-field {
+  width: min(100cqw - 32px, 100cqh - 300px);
+  gap: 5px;
+}
+.gm-ca-cell {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 18%;
+  background: var(--ca-cell);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .gm-ca-field {
+    --ca-cell: #3d332a;
+  }
+}
+:root[data-theme='dark'] .gm-ca-field {
+  --ca-cell: #3d332a;
+}
+.gm-ca-ham,
+.gm-ca-cat {
+  position: absolute;
+  inset: 9%;
+  visibility: hidden;
+}
+[data-phase='hams'] > * > .gm-ca-ham,
+[data-phase='truth'] > * > .gm-ca-ham,
+[data-phase='cats'] > * > .gm-ca-cat,
+[data-phase='marked'] > * > .gm-ca-cat,
+[data-phase='truth'] > * > .gm-ca-cat[data-stay] {
+  visibility: visible;
+}
+/* red is round, blue is square */
+[data-phase='marked'] > [data-mark='red'],
+[data-phase='truth'] > [data-mark='red'],
+.gm-ca-tile[data-mark='red'],
+.gm-ca-dot[data-mark='red'] {
+  border-radius: 50%;
+  background: #d0342c;
+}
+[data-phase='marked'] > [data-mark='blue'],
+[data-phase='truth'] > [data-mark='blue'],
+.gm-ca-tile[data-mark='blue'],
+.gm-ca-dot[data-mark='blue'] {
+  border-radius: 8%;
+  background: #1f5fd6;
+}
+[data-phase='marked'] > [data-mark] > span,
+[data-phase='truth'] > [data-mark] > span {
+  inset: 15%;
+}
+
+/* ---------------------------------------------------------------- one cat, one question */
+.gm-ca-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(66cqw, 100cqh - 350px, 270px);
+  aspect-ratio: 1;
+  color: #fff;
+}
+.gm-ca-tile svg {
+  width: 56% !important;
+  height: 56% !important;
+}
+.gm-ca-tile b {
+  font-size: clamp(17px, 6cqw, 26px);
+  line-height: 1.3;
+}
+.gm-ca-say {
+  min-height: 1.6em;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- the pad: side = answer, height = how sure */
+/* strongest = furthest from the ground, in both themes */
+.gm-ca-pad {
+  --n4: #554a3f;
+  --n4-t: #fff;
+  --n3: #7c6d5f;
+  --n3-t: #fff;
+  --n2: #d3c7b6;
+  --n2-t: #2a211a;
+  --n1: #efe6d8;
+  --n1-t: #2a211a;
+  --y4: #8a4f00;
+  --y4-t: #fff;
+  --y3: #a96706;
+  --y3-t: #fff;
+  --y2: #f8cb6b;
+  --y2-t: #2a211a;
+  --y1: #fdecc4;
+  --y1-t: #2a211a;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 22px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .gm-ca-pad {
+    --n4: #efe6d8;
+    --n4-t: #2a211a;
+    --n3: #bfb1a0;
+    --n3-t: #2a211a;
+    --n2: #5f5347;
+    --n2-t: #fff;
+    --n1: #3d342b;
+    --n1-t: #f7efe4;
+    --y4: #ffd46b;
+    --y4-t: #2a211a;
+    --y3: #d79a2b;
+    --y3-t: #2a211a;
+    --y2: #74500f;
+    --y2-t: #fff;
+    --y1: #46320f;
+    --y1-t: #f7efe4;
+  }
+}
+:root[data-theme='dark'] .gm-ca-pad {
+  --n4: #efe6d8;
+  --n4-t: #2a211a;
+  --n3: #bfb1a0;
+  --n3-t: #2a211a;
+  --n2: #5f5347;
+  --n2-t: #fff;
+  --n1: #3d342b;
+  --n1-t: #f7efe4;
+  --y4: #ffd46b;
+  --y4-t: #2a211a;
+  --y3: #d79a2b;
+  --y3-t: #2a211a;
+  --y2: #74500f;
+  --y2-t: #fff;
+  --y1: #46320f;
+  --y1-t: #f7efe4;
+}
+.gm-ca-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  font-size: 19px;
+  font-weight: 800;
+}
+.gm-ca-head i {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--line);
+}
+.gm-ca-pad .gm-tap {
+  min-height: 0;
+  height: 54px;
+  border-width: 0;
+}
+.gm-ca-pad .gm-ca-n4 {
+  background: var(--n4);
+  color: var(--n4-t);
+}
+.gm-ca-pad .gm-ca-n3 {
+  background: var(--n3);
+  color: var(--n3-t);
+}
+.gm-ca-pad .gm-ca-n2 {
+  background: var(--n2);
+  color: var(--n2-t);
+}
+.gm-ca-pad .gm-ca-n1 {
+  background: var(--n1);
+  color: var(--n1-t);
+}
+.gm-ca-pad .gm-ca-y4 {
+  background: var(--y4);
+  color: var(--y4-t);
+}
+.gm-ca-pad .gm-ca-y3 {
+  background: var(--y3);
+  color: var(--y3-t);
+}
+.gm-ca-pad .gm-ca-y2 {
+  background: var(--y2);
+  color: var(--y2-t);
+}
+.gm-ca-pad .gm-ca-y1 {
+  background: var(--y1);
+  color: var(--y1-t);
+}
+.gm-ca-pad .gm-tap[aria-disabled]:not([data-look]) {
+  opacity: 0.4;
+}
+.gm-ca-pad .gm-tap[data-look='on'],
+.gm-ca-pad .gm-tap:active:not([aria-disabled]) {
+  outline: 4px solid var(--game-ink);
+  outline-offset: 2px;
+}
+/* while the board is shown the pad is only a reminder of what comes */
+.gm-ca[data-phase='show'] .gm-ca-head {
+  opacity: 0.45;
+}
+
+/* ---------------------------------------------------------------- 연습: how it really was */
+.gm-ca-truth {
+  align-content: end;
+  height: calc(var(--safe-bottom) + 290px);
+}
+.gm-ca-verdict {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 68px;
+  border: 2px solid var(--ok);
+  border-radius: 14px;
+  background: var(--card);
+  font-weight: 700;
+}
+.gm-ca-verdict[data-ok='false'] {
+  border-color: var(--bad);
+}
+.gm-ca-verdict span,
+.gm-ca-verdict b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gm-ca-verdict b {
+  font-size: 15px;
+  color: var(--ok-ink);
+}
+.gm-ca-verdict[data-ok='false'] b {
+  color: var(--bad-ink);
+}
+.gm-ca-dot {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.gm-ca-truth .gm-tap {
+  min-height: 60px;
+  border-color: var(--game);
+  background: var(--game);
+  color: var(--game-on);
+}
+
+/* short screens */
+@container (min-aspect-ratio: 9 / 16) {
+  .gm-ca-view {
+    justify-content: flex-start;
+  }
+  .gm-ca-view .gm-ca-field {
+    width: min(100cqw - 32px, 100cqh - 176px);
+  }
+  .gm-ca[data-phase='show'] .gm-ca-pad {
+    display: none;
+  }
+  .gm-ca-truth {
+    height: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- guide and review */
+.gm-ca-guide {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.gm-ca-guide figure {
+  margin: 0;
+}
+.gm-ca-guide figcaption {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.gm-ca-sample {
+  max-width: 300px;
+  margin: 10px auto;
+  gap: 4px 18px;
+}
+.gm-ca-sample > span {
+  padding: 5px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.gm-ca-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-ca-review li {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: 14px;
+}
+.gm-ca-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.gm-ca-line svg {
+  flex: none;
+  color: var(--bad-ink);
+}
+.gm-ca-line[data-ok='true'] svg {
+  color: var(--ok-ink);
+}
+.gm-ca-review .gm-ca-line .gm-ca-dot {
+  width: 13px;
+  height: 13px;
+}

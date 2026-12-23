@@ -1,0 +1,579 @@
+/* Question player, its result, and the question view (apt/player). */
+.pl {
+  --panel: 0px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+.pl.pad {
+  --panel: 46dvh;
+}
+.pl.pad.big {
+  --panel: 72dvh;
+}
+.pl.calc {
+  --panel: calc(314px + var(--safe-bottom));
+}
+
+/* ---------------------------------------------------------------- top bar */
+.topbar.pl-top {
+  margin: 0;
+  gap: 2px;
+}
+.pl-prog {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+.pl-prog .progress {
+  flex: 1;
+}
+.pl-count {
+  flex: none;
+  font-weight: 750;
+  font-size: 15px;
+}
+.pl-count span {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.pl-time {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  min-width: 66px;
+  padding-right: 4px;
+  line-height: 1.2;
+}
+.pl-time b {
+  font-size: 16px;
+}
+.pl-time small {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.pl-time.over b,
+.pl-time.over small {
+  color: var(--bad-ink);
+}
+
+/* ---------------------------------------------------------------- the question */
+.pl-page {
+  flex: 1;
+  padding: 6px 16px 28px;
+}
+.pl.paneled .pl-page {
+  padding-bottom: calc(var(--panel) + 20px);
+}
+.pl h1:focus,
+.pl-verdict-h:focus,
+.pl-sheet-head h2:focus {
+  outline: none;
+}
+.pl-head {
+  min-height: 44px;
+}
+.pl-src {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.pl-head .pl-mark {
+  margin-right: -10px;
+}
+.pl-mark.on {
+  background: none;
+}
+.pl-mark.on svg,
+.pl-acts .on svg {
+  fill: currentColor;
+}
+.pl-strike {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin: 6px 0 0 auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 650;
+}
+.pl-strike.on {
+  background: var(--m-soft);
+  color: var(--m-ink);
+}
+
+/* ---------------------------------------------------------------- after the answer */
+.pl-after {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+.pl-after > .q {
+  padding-top: 0;
+}
+.pl-verdict {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--ok-soft);
+}
+.pl-verdict.bad {
+  background: var(--bad-soft);
+}
+.pl-verdict-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--ok-ink);
+}
+.pl-verdict.bad .pl-verdict-h {
+  color: var(--bad-ink);
+}
+.pl-verdict-h svg {
+  flex: none;
+}
+.pl-note {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-left: 3px solid var(--line-2);
+  background: var(--surface);
+  text-align: left;
+  white-space: pre-wrap;
+}
+.pl-note-h {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.pl-acts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.pl-acts button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+.pl-acts button:active {
+  background: var(--surface);
+}
+.pl-acts .on {
+  color: var(--m-ink);
+}
+
+/* ---------------------------------------------------------------- action bar */
+.pl-bar .btn.pl-dunno,
+.pl-bar .btn.pl-step,
+.pl-bar .btn.pl-map-btn,
+.pl-bar .btn.pl-close {
+  flex: none;
+}
+.pl-bar .pl-step {
+  width: 54px;
+  padding: 0;
+}
+.pl-bar .pl-step:disabled {
+  color: var(--ink-3);
+  opacity: 0.5;
+}
+.pl-bar .btn.text {
+  min-height: 50px;
+}
+
+/* ---------------------------------------------------------------- panels over the lower part */
+.pl-panel {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  height: var(--panel);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  background: var(--card);
+  border-top: 2px solid var(--line-2);
+}
+.pl-paper {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+.pl-paper canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--ink);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.pl-paper-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  font-size: 14px;
+  pointer-events: none;
+}
+.pl-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px calc(4px + var(--safe-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.pl-tools .icon-btn:disabled {
+  opacity: 0.35;
+}
+.pl-calc-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+}
+.pl-calc-out {
+  flex: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pl-calc-line {
+  height: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-calc-num {
+  display: block;
+  height: 40px;
+  font-size: 30px;
+  line-height: 40px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.pl-calc-num.long {
+  font-size: 20px;
+}
+.pl-keys {
+  flex: 1;
+  display: grid;
+  grid-template: repeat(4, minmax(44px, 1fr)) / repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0 12px calc(10px + var(--safe-bottom));
+}
+.pl-keys button {
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 20px;
+  font-weight: 650;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.pl-keys .op {
+  color: var(--m-ink);
+}
+.pl-keys .eq {
+  background: var(--m);
+  color: var(--m-on);
+}
+.pl-keys button:active {
+  background: var(--line-2);
+  color: var(--ink);
+}
+
+/* a phone on its side: the panel stands beside the question */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pl-panel {
+    inset: calc(52px + var(--safe-top)) 0 0 50%;
+    height: auto;
+    max-width: none;
+    padding-right: env(safe-area-inset-right, 0px);
+    border-top: 0;
+    border-left: 2px solid var(--line-2);
+  }
+  .pl-size {
+    display: none;
+  }
+  .pl.paneled .pl-page {
+    padding-bottom: calc(28px + var(--safe-bottom));
+    padding-right: calc(max(100% - 50vw, 280px) + 16px);
+  }
+}
+
+/* ---------------------------------------------------------------- sheets */
+.pl-sheet-head {
+  min-height: 44px;
+}
+.pl-sub {
+  display: block;
+}
+.pl-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pl-map {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.pl-map button {
+  position: relative;
+  min-height: 46px;
+  padding: 0;
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.pl-map .done,
+.pl-legend .done {
+  background: var(--m);
+  border-color: var(--m-edge);
+  color: var(--m-on);
+}
+.pl-map .now {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+.pl-map svg {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  fill: currentColor;
+}
+.pl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.pl-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pl-legend i {
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 4px;
+}
+.pl-legend svg {
+  fill: currentColor;
+}
+.pl-scans {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --left: calc(16px + env(safe-area-inset-left, 0px));
+  --right: calc(16px + env(safe-area-inset-right, 0px));
+  padding: 0 var(--right) calc(var(--safe-bottom) + 24px) var(--left);
+  background: var(--bg);
+}
+.pl-scans-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--right)) 0 calc(-1 * var(--left));
+  padding: calc(var(--safe-top) + 4px) calc(var(--right) - 8px) 4px var(--left);
+  background: var(--bg);
+}
+.pl-scans .qb-img + .qb-img {
+  margin-top: 10px;
+}
+
+/* ---------------------------------------------------------------- result */
+.pl-result {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.pl-score {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding-top: 14px;
+  text-align: center;
+}
+.pl-score .pixel {
+  font-size: 52px;
+  line-height: 1.1;
+}
+.pl-score .pixel span {
+  font-size: 28px;
+  color: var(--ink-3);
+}
+.pl-none {
+  padding-top: 20px;
+  text-align: center;
+}
+.pl-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+.pl-result .section-title {
+  margin-top: 4px;
+}
+.pl-before,
+.pl-types {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pl-before li {
+  padding: 4px 2px;
+}
+.pl-compare {
+  margin: 0 2px 4px;
+}
+.pl-types li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.pl-types li > :last-child {
+  min-width: 72px;
+  text-align: right;
+}
+.pl-key {
+  margin: 0 2px 8px;
+}
+.pl-key i {
+  display: inline-block;
+  width: 2px;
+  height: 13px;
+  margin: 0 4px -2px 2px;
+  background: var(--ink-2);
+}
+.pl-row {
+  gap: 10px;
+}
+.pl-row-m {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  color: var(--ink-3);
+}
+.pl-row-m.ok {
+  color: var(--ok-ink);
+}
+.pl-row-m.bad,
+.pl-row-m.dunno {
+  color: var(--bad-ink);
+}
+.pl-row-b {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.pl-row-t,
+.pl-row-s {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pl-row-t > .small,
+.pl-row-s > .small {
+  flex: none;
+}
+.pl-row-n {
+  flex: 1;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.pl-row-n b {
+  margin-right: 4px;
+}
+.pl-row-s > .small {
+  min-width: 38px;
+  text-align: right;
+}
+.pl-meter {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+.pl-meter i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--ink-3);
+}
+.pl-meter.over i {
+  background: var(--m-ink);
+}
+.pl-meter::after {
+  content: '';
+  position: absolute;
+  inset: -4px auto -4px 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- question view */
+.pl-view {
+  display: grid;
+  gap: 16px;
+}
+.pl-view .pl-head {
+  min-height: 0;
+}
+.pl-view-go {
+  align-items: stretch;
+}
+.pl-view .pl-after {
+  margin-top: 0;
+}
+.pl-record {
+  margin: 0 2px;
+}
+/* .li takes the lines of .list away */
+.pl-list > .li + .li {
+  border-top: 1px solid var(--line);
+}

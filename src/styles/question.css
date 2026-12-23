@@ -1,0 +1,534 @@
+/* Question text, tables, formulas, choices, solutions (components/Rich, Blocks, QuestionView). */
+.q {
+  --q: 16.5px;
+  font-size: var(--q);
+  line-height: 1.62;
+}
+[data-text='s'] .q {
+  --q: 15px;
+}
+[data-text='l'] .q {
+  --q: 18.5px;
+}
+.q-stem {
+  font-weight: 700;
+  line-height: 1.55;
+}
+.q-stem ~ .qb-p,
+.q-stem ~ div,
+.q-stem ~ figure,
+.q-stem ~ ul {
+  margin-top: 14px;
+}
+.qb-box > :not(.qb-box-title) + * {
+  margin-top: 12px;
+}
+.qb-p + .qb-p {
+  margin-top: 0.55em;
+}
+
+/* framed boxes: <보기>, <조건>, passages */
+.qb-box {
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  padding: 12px 14px;
+}
+.qb-box > * + * {
+  margin-top: 0.55em;
+}
+.qb-box.titled {
+  margin-top: 22px;
+  padding-top: 16px;
+  position: relative;
+}
+.qb-box-title {
+  position: absolute;
+  top: -0.8em;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 88%;
+  padding: 0 10px;
+  background: var(--card);
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.92em;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.qb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.qb-list li {
+  display: flex;
+  gap: 0.45em;
+}
+.qb-list li + li {
+  margin-top: 0.35em;
+}
+.qb-m {
+  flex: none;
+  color: var(--ink-2);
+}
+
+/* tables */
+.qb-cap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0 10px;
+  margin-bottom: 4px;
+  font-size: 0.86em;
+}
+.qb-cap-t {
+  font-weight: 700;
+}
+.qb-unit {
+  margin-left: auto;
+  color: var(--ink-2);
+}
+.qb-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--card);
+}
+.qb-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+  font-size: 0.85em;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.qb-table th,
+.qb-table td {
+  padding: 6px 8px;
+  text-align: center;
+  border: solid var(--line);
+  border-width: 0 0 1px 1px;
+  height: 2.3em; /* also a row of empty cells, as in a seating plan */
+  max-width: 15em;
+}
+.qb-table [data-col='0'] {
+  border-left-width: 0;
+}
+.qb-table tbody tr:last-child > * {
+  border-bottom-width: 0;
+}
+.qb-table th {
+  background: var(--surface);
+  font-weight: 650;
+}
+.qb-table thead tr:last-child th {
+  border-bottom-color: var(--line-2);
+}
+.qb-scroll.tight table {
+  font-size: 0.76em;
+}
+.qb-scroll.tight th,
+.qb-scroll.tight td {
+  padding: 6px 4px;
+}
+.qb-scroll.wide table {
+  font-size: 0.8em;
+}
+.qb-scroll.wide {
+  /* a shadow at the right edge says there is more */
+  background:
+    linear-gradient(to left, var(--card) 30%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll,
+    var(--card);
+}
+.qb-scroll.wide .qb-label {
+  position: sticky;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: 1px 0 0 var(--line-2);
+}
+.qb-scroll.wide td:not(.qb-label) {
+  background: transparent;
+}
+.qb-note {
+  margin-top: 4px !important;
+  font-size: 0.82em;
+  color: var(--ink-2);
+}
+
+/* flow charts */
+.qb-grid {
+  display: grid;
+  justify-content: center;
+  align-items: center;
+  gap: 5px 7px;
+  overflow-x: auto;
+  padding: 4px 0;
+  text-align: center;
+  white-space: nowrap; /* a code of four letters stays in one piece */
+  font-variant-numeric: tabular-nums;
+}
+.qb-grid.many {
+  gap: 5px 4px;
+  font-size: 0.9em;
+}
+
+/* pictures: scans are black on white, so they keep a white sheet in the dark theme too */
+.qb-fig {
+  margin: 0;
+}
+.qb-fig figcaption {
+  font-size: 0.86em;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 4px;
+}
+.qb-img {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+}
+.qb-img img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.qb-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 8px;
+}
+.qb-tools button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--m-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.qb-missing {
+  display: block;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
+}
+.zoomer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(20, 14, 8, 0.94);
+}
+.zoomer-box {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+}
+.zoomer-box img {
+  width: 100%;
+  max-height: 100dvh;
+  object-fit: contain;
+  background: #fff;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zoomer-x {
+  position: absolute;
+  top: calc(var(--safe-top) + 8px);
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  background: rgba(255, 255, 255, 0.92);
+  color: #2a211a;
+}
+.zoomer-foot {
+  position: absolute;
+  inset: auto 0 calc(var(--safe-bottom) + 14px);
+  padding: 0 16px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+.zoomer-cap {
+  margin: 0 auto 12px;
+  width: fit-content;
+  max-width: 34em;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(20, 14, 8, 0.8);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.zoomer-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.zoomer-tabs button {
+  width: 52px;
+  height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(70, 60, 50, 0.92);
+  color: #fff;
+  font-size: 20px;
+  pointer-events: auto;
+}
+.zoomer-tabs button[aria-pressed='true'] {
+  background: #fff;
+  color: #2a211a;
+}
+.zoomer-hint {
+  font-size: 13px;
+}
+
+/* choices */
+.choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.choices.c2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choices.c3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 2px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.5;
+}
+.choices.c2 .choice,
+.choices.c3 .choice {
+  align-items: center;
+}
+.choices.c3 .choice {
+  padding: 8px 10px;
+  gap: 6px;
+}
+.choice:active:not(:disabled) {
+  background: var(--surface);
+}
+.choice-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  min-height: 1.5em;
+  color: var(--ink-2);
+}
+.choice-t {
+  flex: 1;
+}
+.choice.sel {
+  border-color: var(--m-ink);
+  background: var(--m-soft);
+}
+.choice.right {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.choice.wrong {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+}
+/* on the corner: the number stays, and no text moves when the answer is shown */
+.choice-mark {
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+}
+.choice.wrong .choice-mark {
+  background: var(--bad);
+}
+.choice.struck .choice-t {
+  text-decoration: line-through;
+  color: var(--ink-3);
+}
+.choice.struck:not(.right, .wrong, .sel) {
+  background: var(--surface);
+  border-style: dashed;
+}
+.choice:disabled {
+  cursor: default;
+}
+
+/* solutions */
+.sol > * + * {
+  margin-top: 0.6em;
+}
+.sol-tip {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--apt-soft);
+}
+.sol-tip > * + * {
+  margin-top: 0.4em;
+}
+.sol-tip-h {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 750;
+  font-size: 0.92em;
+  color: var(--apt-ink);
+}
+
+.remark {
+  display: flex;
+  gap: 7px;
+  font-size: 0.9em;
+  color: var(--ink-2);
+}
+.remark > svg {
+  flex: none;
+  margin-top: 0.25em;
+}
+
+/* formulas (lib/latex.ts subset) */
+.math {
+  font-variant-numeric: lining-nums;
+}
+/* moves to the next line as a whole; wraps inside only when it is wider than the line */
+.m-piece {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+}
+/* a formula and the particle, unit or bracket that touches it */
+.m-tied {
+  white-space: nowrap;
+}
+u .m-piece {
+  text-decoration: underline;
+}
+s .m-piece {
+  text-decoration: line-through;
+}
+.math i {
+  font-family: 'Times New Roman', 'Noto Serif', serif;
+  font-size: 1.06em;
+  padding-right: 0.04em;
+}
+.m-op {
+  margin: 0 0.22em;
+}
+.m-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0.16em 0.12em;
+  font-size: 0.86em;
+  line-height: 1.22;
+}
+.m-num {
+  padding: 0 0.22em 0.08em;
+  border-bottom: 1.3px solid currentColor;
+}
+.m-den {
+  padding: 0.08em 0.22em 0;
+}
+.m-sup,
+.m-sub {
+  font-size: 0.68em;
+  line-height: 0;
+}
+.m-both {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  font-size: 0.64em;
+  line-height: 1.15;
+}
+.m-sqrt {
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+}
+.m-surd {
+  align-self: center;
+  margin-right: -0.06em;
+}
+.m-rad {
+  border-top: 1.3px solid currentColor;
+  padding: 0.06em 0.1em 0;
+}
+.m-root {
+  font-size: 0.6em;
+  margin-right: -0.4em;
+}
+.m-bar {
+  border-top: 1.3px solid currentColor;
+  padding-top: 0.05em;
+}
+.m-vec::before {
+  content: '→';
+  display: block;
+  height: 0.55em;
+  font-size: 0.7em;
+  line-height: 0.5;
+  text-align: center;
+}
+.m-vec {
+  display: inline-block;
+}
+.m-cases {
+  display: inline-flex;
+  vertical-align: middle;
+  padding-left: 0.45em;
+  border-left: 1.5px solid currentColor;
+  border-radius: 0.5em 0 0 0.5em;
+}
+.m-rows {
+  display: grid;
+  gap: 0.1em 0.8em;
+}
+.m-fence {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.m-del {
+  font-size: 1.5em;
+  font-weight: 300;
+  line-height: 1;
+}

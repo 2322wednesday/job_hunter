@@ -1,0 +1,392 @@
+/* 나, 설정, 진단, 온보딩 */
+.me {
+  gap: 16px;
+}
+.me-t,
+.me-d,
+.me-line {
+  display: block;
+}
+.me-t {
+  font-weight: 650;
+  line-height: 1.45;
+}
+.me-d {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.me-v {
+  flex: none;
+  max-width: 62%;
+  text-align: right;
+}
+.me-bad {
+  color: var(--bad-ink);
+}
+.me-link > svg,
+.me-area-h > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-3);
+}
+
+/* .li takes the line away that .list draws between its rows */
+.list > * + .me-link,
+.list > * + .me-switch {
+  border-top: 1px solid var(--line);
+}
+
+/* ---------------------------------------------------------------- 나 */
+.me-level {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 2px;
+}
+.me-lv {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.me-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 10px 0 12px;
+}
+.me-tiles > div + div {
+  padding-left: 14px;
+  border-left: 1px solid var(--line);
+}
+.me-tiles dt {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.me-tiles dd {
+  margin: 0;
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.me-heat {
+  margin: 16px 0 0;
+}
+.me-heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: 18px repeat(7, auto);
+  gap: 3px;
+}
+.me-heat-l {
+  align-self: center;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-2);
+}
+.me-heat-grid > .me-heat-l:nth-child(-n + 8) {
+  padding-right: 5px;
+}
+.me-heat-m {
+  width: 0;
+  white-space: nowrap;
+}
+.me-cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 5px;
+  background: var(--line);
+  color: var(--ink-2);
+}
+.me-cell.l1 {
+  background: color-mix(in srgb, var(--apt) 28%, var(--card));
+}
+.me-cell.l2 {
+  background: color-mix(in srgb, var(--apt) 52%, var(--card));
+}
+.me-cell.l3 {
+  background: color-mix(in srgb, var(--apt) 80%, var(--card));
+}
+/* --apt-ink is dark on light and bright on dark: the goal always stands out most */
+.me-cell.l4 {
+  background: color-mix(in srgb, var(--apt-ink) 50%, var(--apt));
+}
+.me-cell.today {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+.me-cell.future {
+  background: none;
+  border: 1px dashed var(--line-2);
+}
+.me-heat figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.me-heat figcaption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.me-heat figcaption .me-cell {
+  width: 13px;
+  border-radius: 4px;
+}
+
+.me-area-h {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 14px;
+}
+.me-area-h:active {
+  background: var(--surface);
+}
+.me-rate {
+  flex: none;
+  font-size: 19px;
+  font-weight: 750;
+}
+.me-weak {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.me-weak > span:first-child {
+  flex-basis: 100%;
+  margin-bottom: -4px;
+}
+.me-weak .chip {
+  flex: 0 1 auto;
+  text-align: left;
+}
+.me-under {
+  margin: 8px 2px 0;
+}
+
+/* ---------------------------------------------------------------- 설정 */
+.me-group {
+  scroll-margin-top: calc(var(--safe-top) + 56px);
+}
+.me-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.me-block > .btn.text {
+  align-self: center;
+}
+.me-tier {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.me-tier + .me-tier {
+  border-top: 1px solid var(--line);
+}
+.me-tier.on {
+  background: var(--m-soft);
+}
+.me-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+}
+.me-tier.on .me-dot {
+  border-color: var(--m-edge);
+  background: var(--m);
+  color: var(--m-on);
+}
+.me-switch {
+  cursor: pointer;
+}
+/* tall enough for the largest size, so that the rows below stay where they are */
+.me-sample {
+  min-height: 92px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.me-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.me-compare th,
+.me-compare td {
+  padding: 4px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: bottom;
+  color: var(--ink);
+}
+.me-compare th {
+  font-weight: 650;
+}
+.me-compare thead span {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.me-compare tbody th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.me-report {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 6px 6px 14px;
+}
+.me-report > a {
+  display: block;
+  padding: 6px 0;
+}
+.me-report .me-t {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+/* a row of the list: its line goes straight across */
+.me-group .list > .btn {
+  border-radius: 0;
+}
+.btn.me-danger {
+  color: var(--bad-ink);
+}
+
+/* ---------------------------------------------------------------- 진단 */
+.me-diag-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.me-diag {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.me-diag dt {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.me-diag dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.me-diag dd svg {
+  margin-right: 5px;
+  vertical-align: -3px;
+}
+.me-diag-img {
+  display: block;
+  max-width: 100%;
+  height: 120px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #fff;
+  object-fit: contain;
+}
+
+/* ---------------------------------------------------------------- 온보딩 */
+.me-ob {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+.me-ob-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 6px) 8px 0;
+}
+.me-ob-gap {
+  width: 44px;
+  height: 44px;
+}
+.me-ob-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.me-ob-dots li {
+  width: 22px;
+  height: 5px;
+  border-radius: 9px;
+  background: var(--line-2);
+}
+.me-ob-dots li.on {
+  background: var(--m-edge);
+}
+.me-ob-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 16px 20px 24px;
+}
+.me-ob-body .title {
+  text-wrap: balance;
+}
+.me-ob-body .title:focus {
+  outline: none;
+}
+.me-ob-pet {
+  display: grid;
+  place-items: end center;
+  min-height: 176px;
+  margin-top: 4vh;
+}
+/* the keyboard covers the lower half: the field stays high */
+.me-ob-pet.name {
+  min-height: 112px;
+  margin-top: 0;
+}
+.me-ob-steps {
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.me-ob-bar {
+  border-top: 0;
+}
+.me-ob-bar .actionbar-in > .btn {
+  flex: none;
+}
+.me-ob-bar .actionbar-in {
+  flex-direction: column;
+  gap: 4px;
+}

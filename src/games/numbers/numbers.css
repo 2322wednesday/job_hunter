@@ -1,0 +1,283 @@
+.gm-nu-board {
+  gap: 6px;
+  padding-block: 4px;
+}
+.gm-nu-face {
+  width: 64px;
+}
+.gm-nu-face svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gm-nu-say {
+  min-height: 1.3em;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+.gm-nu-say[data-look='ok'] {
+  color: var(--ok-ink);
+}
+.gm-nu-say[data-look='bad'] {
+  color: var(--bad-ink);
+}
+.gm-nu-why {
+  min-height: 1.5em;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+/* one dot per right tap; starts at the left so that the row does not move */
+.gm-nu-dots {
+  display: flex;
+  gap: 8px;
+  width: 182px;
+  height: 11px;
+}
+.gm-nu-dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--game-ink);
+}
+@media (max-height: 660px) {
+  .gm-nu-face {
+    display: none;
+  }
+}
+
+/* the rule, directly above the pad */
+.gm-nu-line {
+  padding: 0 16px 10px;
+}
+.gm-nu-rule {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.gm-nu-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 8px;
+  border-radius: 14px;
+}
+.gm-nu-pill span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.gm-nu-pill svg {
+  width: 32px;
+}
+.gm-nu-pill b {
+  width: 1.6em; /* room for two digits: nothing moves when they appear */
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+.gm-nu-pill.twice {
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-nu-pill.skip {
+  background: var(--apt-soft);
+  color: var(--apt-ink);
+}
+.gm-nu-pill[data-wait] {
+  background: var(--surface);
+  color: var(--ink-3);
+}
+
+/* the pad */
+.gm-nu-key {
+  position: relative;
+  height: clamp(76px, 16.5dvh, 112px);
+  padding: 0;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+}
+/* a thumb between two keys still counts for the nearer one */
+.gm-nu-key::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.gm-nu-key[aria-disabled]:not([data-look]) {
+  background: var(--card);
+  color: var(--ink);
+}
+.gm-nu-key[data-asleep]:not([data-look]) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+.gm-nu-key i {
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  font-size: 18px;
+  font-style: normal;
+}
+/* the signal of round 1: a filled key, the strongest contrast of the theme */
+.gm-nu-key[data-lit]:not([data-look]),
+.gm-nu-key[data-lit]:active:not([aria-disabled]) {
+  background: var(--game-ink);
+  border-color: var(--game-ink);
+  color: var(--bg);
+}
+/* two names for the same flash: the second tap on a key starts it again */
+.gm-nu-key[data-hit='a'] {
+  animation: gm-nu-a 0.16s ease-out;
+}
+.gm-nu-key[data-hit='b'] {
+  animation: gm-nu-b 0.16s ease-out;
+}
+@keyframes gm-nu-a {
+  from {
+    background: var(--game-ink);
+    border-color: var(--game-ink);
+    color: var(--bg);
+    transform: scale(0.95);
+  }
+}
+@keyframes gm-nu-b {
+  from {
+    background: var(--game-ink);
+    border-color: var(--game-ink);
+    color: var(--bg);
+    transform: scale(0.95);
+  }
+}
+
+/* small pads: guide and review */
+.gm-nu-mini {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, 36px);
+  gap: 4px;
+  font-weight: 750;
+}
+.gm-nu-mini span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 17px;
+}
+.gm-nu-mini i {
+  position: absolute;
+  top: -1px;
+  right: 2px;
+  font-size: 11px;
+  font-style: normal;
+}
+.gm-nu-mini [data-look='lit'] {
+  border-color: var(--game-ink);
+  background: var(--game-ink);
+  color: var(--bg);
+}
+.gm-nu-mini [data-look='bad'] {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.gm-nu-mini [data-look='ok'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.gm-nu-rule.small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gm-nu-rule.small .gm-nu-pill {
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+}
+.gm-nu-rule.small .gm-nu-pill span {
+  flex-direction: row;
+  font-size: 13px;
+}
+.gm-nu-rule.small .gm-nu-pill svg {
+  width: 22px;
+}
+.gm-nu-rule.small .gm-nu-pill b {
+  width: auto;
+  font-size: 18px;
+}
+.gm-nu-guide {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0;
+}
+.gm-nu-guide figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 15px;
+}
+.gm-nu-seq {
+  display: flex;
+  justify-content: space-between;
+  max-width: 340px;
+  margin: 0 0 14px;
+  font-size: 19px;
+  font-weight: 750;
+}
+.gm-nu-seq span {
+  padding: 2px 4px;
+  border-radius: 8px;
+}
+.gm-nu-seq .twice {
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-nu-seq .skip {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.gm-nu-legend {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.gm-nu-failed {
+  display: grid;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-nu-failed li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.gm-nu-failed li > div:last-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}

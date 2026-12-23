@@ -1,0 +1,15 @@
+# --- never public: scanned books, extracted questions, built packs (see CLAUDE.md) ---
+/srcs
+/pack-data
+*.jhpack
+*.pdf
+
+node_modules
+dist
+dev-dist
+.DS_Store
+*.log
+.env*
+.claude/*.local.json
+.staging
+test-results

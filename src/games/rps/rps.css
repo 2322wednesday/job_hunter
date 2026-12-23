@@ -1,0 +1,178 @@
+.gm-rp-board {
+  gap: 8px;
+}
+.gm-rp-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+}
+.gm-rp-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.gm-rp-face {
+  display: grid;
+  width: min(76px, 13dvh);
+  padding: 6px;
+  border: 4px solid transparent;
+  border-radius: 20px;
+}
+.gm-rp-face svg {
+  width: 100%;
+  height: auto;
+}
+.gm-rp-card {
+  display: grid;
+  place-items: center;
+  width: min(38vw, 21dvh, 152px);
+  aspect-ratio: 5 / 6;
+  border: 4px solid var(--line-2);
+  border-radius: 20px;
+  background: var(--card);
+}
+.gm-rp-card svg {
+  width: 84%;
+  height: auto;
+}
+.gm-rp-card b {
+  font-size: min(84px, 12dvh);
+  line-height: 1;
+  color: var(--game-ink);
+}
+.gm-rp-card[data-closed] {
+  background: var(--line);
+}
+/* whose hand is missing: a ring around the face and the card, and the question mark */
+.gm-rp-player[data-asked] {
+  color: var(--game-ink);
+}
+.gm-rp-player[data-asked] .gm-rp-face,
+.gm-rp-player[data-asked] .gm-rp-card {
+  border-color: var(--game-ink);
+}
+.gm-rp-player[data-asked] .gm-rp-card {
+  background: var(--game-soft);
+}
+.gm-rp-player[data-asked] .gm-rp-card[data-look='ok'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.gm-rp-say {
+  min-height: 1.6em;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--ink-2);
+}
+.gm-rp-say[data-look='ok'] {
+  color: var(--ok-ink);
+}
+.gm-rp-say[data-look='bad'] {
+  color: var(--bad-ink);
+}
+
+.gm-rp-pad .gm-tap {
+  height: clamp(92px, 18dvh, 124px);
+}
+.gm-rp-pad .gm-tap svg {
+  flex: 1;
+  width: auto;
+  max-width: 100%;
+  min-height: 0;
+}
+/* closed for a moment before every question: a change of colour each time would only flicker */
+.gm-rp-pad .gm-tap[aria-disabled]:not([data-look]) {
+  background: var(--card);
+  color: var(--ink);
+}
+.gm-rp-pad .gm-tap[data-look='dim'] svg {
+  opacity: 0.45;
+}
+
+/* guide */
+.gm-rp-guide {
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: center;
+  justify-content: start;
+  gap: 6px 12px;
+  margin: 14px 0;
+}
+.gm-rp-table.small {
+  gap: 10px;
+}
+.gm-rp-table.small .gm-rp-player {
+  font-size: 13px;
+}
+.gm-rp-table.small .gm-rp-face {
+  width: 46px;
+  padding: 3px;
+  border-width: 3px;
+  border-radius: 12px;
+}
+.gm-rp-table.small .gm-rp-card {
+  width: 68px;
+  border-width: 3px;
+  border-radius: 12px;
+}
+.gm-rp-table.small .gm-rp-card b {
+  font-size: 38px;
+}
+.gm-rp-then {
+  font-size: 24px;
+  color: var(--ink-3);
+}
+.gm-rp-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 68px;
+}
+.gm-rp-guide figcaption {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+/* review */
+.gm-rp-cases {
+  display: grid;
+  gap: 20px;
+}
+.gm-rp-cases table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.gm-rp-cases caption {
+  padding-bottom: 6px;
+  font-weight: 700;
+  text-align: left;
+}
+.gm-rp-cases th {
+  padding: 4px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-align: left;
+}
+.gm-rp-cases td {
+  padding: 6px;
+  border-top: 1px solid var(--line);
+}
+.gm-rp-cases td span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.gm-rp-cases .bad {
+  background: var(--bad-soft);
+}
+.gm-rp-cases em {
+  font-size: 14px;
+  font-style: normal;
+  color: var(--bad-ink);
+}

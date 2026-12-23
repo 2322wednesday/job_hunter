@@ -1,0 +1,378 @@
+/* 인적성: choosing what to solve (screens Apt, AptArea, AptType, Notes; src/apt/hub) */
+.ap-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ap-page > .title {
+  padding: 4px 2px 0;
+}
+/* room for the bar above the tabs */
+.ap-page.barred {
+  padding-bottom: 76px;
+}
+.ap-block {
+  display: block;
+}
+/* .li takes the line between the rows away */
+.ap-page .list > * + * {
+  border-top: 1px solid var(--line);
+}
+.ap-under {
+  margin: -4px 2px 8px;
+}
+.ap-empty-btn {
+  margin-top: 14px;
+}
+
+/* the next step */
+.ap-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ap-step-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ap-step .btn {
+  flex: none;
+  max-width: 50%;
+}
+
+/* areas and their types */
+.ap-exam {
+  margin-top: 6px;
+}
+.ap-area + .ap-area {
+  margin-top: 8px;
+}
+.ap-area-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 2px;
+}
+.ap-area-head .h2 {
+  flex: none;
+  max-width: 60%;
+}
+.ap-go {
+  flex: none;
+  color: var(--m-ink);
+  font-weight: 700;
+}
+.ap-count {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 56px;
+  text-align: right;
+}
+.ap-mix {
+  color: var(--m-ink);
+}
+
+/* one type or area */
+.ap-lead {
+  padding: 0 2px;
+}
+.ap-intro {
+  padding: 0 2px;
+}
+.ap-figures {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px;
+}
+.ap-figures dt {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ap-figures dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.35;
+}
+.ap-figures small {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+.ap-pace {
+  padding: 4px 2px 0;
+}
+.ap-page .section-title {
+  margin-top: 8px;
+}
+.ap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.ap-head .section-title {
+  margin: 0 2px;
+}
+.ap-subs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.ap-sub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 56px;
+  padding: 7px 4px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--card);
+  text-align: center;
+  line-height: 1.3;
+}
+.ap-sub b {
+  font-size: 14px;
+  font-weight: 700;
+}
+.ap-sub span {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.ap-sub.on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+.ap-sub.on span {
+  color: inherit;
+}
+
+/* rows of questions */
+.ap-group + .ap-group {
+  margin-top: 16px;
+}
+.ap-group h3 {
+  margin: 0 2px 6px;
+  font-weight: 600;
+}
+.ap-q,
+.ap-note {
+  align-items: flex-start;
+  padding-block: 12px;
+}
+.ap-q {
+  gap: 10px;
+}
+.ap-no {
+  flex: none;
+  min-width: 24px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 22px;
+  color: var(--ink-2);
+}
+.ap-stem {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 22px;
+}
+[data-text='s'] .ap-stem {
+  font-size: 14px;
+}
+[data-text='l'] .ap-stem {
+  font-size: 17px;
+  line-height: 25px;
+}
+.ap-meta {
+  margin-top: 3px;
+}
+.ap-state,
+.ap-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+.ap-mark,
+.ap-state.due {
+  color: var(--m-ink);
+}
+.ap-state.right,
+.ap-right {
+  color: var(--ok-ink);
+}
+.ap-state.wrong,
+.ap-wrong {
+  color: var(--bad-ink);
+}
+.ap-state.new::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--line-2);
+  border-radius: 50%;
+}
+.ap-more {
+  margin-top: 14px;
+}
+.ap-none {
+  padding: 12px 2px;
+}
+.ap-none a {
+  display: inline-block;
+  padding: 12px 4px;
+  color: var(--m-ink);
+  font-weight: 700;
+}
+.ap-note .chev {
+  align-self: center;
+}
+.ap-memo {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--m);
+  white-space: pre-line;
+}
+
+/* types of an area against the real test */
+.ap-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 76px;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 14px;
+}
+.ap-tr > :not(:first-child) {
+  text-align: right;
+}
+.ap-th {
+  min-height: 0;
+  line-height: 1.35;
+}
+a.ap-tr:active {
+  background: var(--surface);
+}
+.ap-over {
+  color: var(--bad-ink);
+}
+
+/* the start bar stays above the tabs */
+.ap-bar {
+  position: fixed;
+  inset: auto 0 calc(var(--tabbar-h) + var(--safe-bottom));
+  z-index: 20;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.ap-bar-in {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: 10px 16px 14px;
+}
+.ap-bar .btn {
+  flex: 1 1 50%;
+}
+.ap-opts {
+  flex: 1 1 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+.ap-opts svg {
+  flex: none;
+}
+.ap-opts:active {
+  background: var(--surface);
+}
+.ap-word {
+  display: inline-block;
+  white-space: pre;
+}
+
+/* many choices: the words get a line of their own, and the list ends higher */
+.ap-bar-in.tall {
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+.ap-bar-in.tall > * {
+  flex: none;
+}
+.ap-bar-in.tall .ap-opts {
+  min-height: 46px;
+}
+.ap-page.barred:has(.ap-bar-in.tall) {
+  padding-bottom: 116px;
+}
+
+/* two sets to choose between */
+.ap-bar-in.two .btn {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  font-size: 15px;
+}
+
+/* options sheet */
+.ap-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.ap-option {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ap-once {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.ap-books {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ap-sheet-end {
+  position: sticky;
+  bottom: calc(-1 * (var(--safe-bottom) + 20px));
+  display: flex;
+  gap: 10px;
+  margin: 0 -16px calc(-1 * (var(--safe-bottom) + 20px));
+  padding: 10px 16px calc(var(--safe-bottom) + 16px);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}

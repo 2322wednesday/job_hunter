@@ -1,0 +1,102 @@
+.gm-nb-card {
+  display: grid;
+  place-items: center;
+  width: min(64vw, 34dvh, 260px);
+  aspect-ratio: 1;
+  border: 3px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+}
+@media (max-height: 430px) {
+  .gm-nb-card {
+    width: 26dvh;
+    border-radius: 14px;
+  }
+}
+.gm-nb-card svg {
+  width: 66%;
+  height: 66%;
+}
+.gm-nb-card[data-look='ok'] {
+  border-color: var(--ok);
+}
+.gm-nb-card[data-look='bad'] {
+  border-color: var(--bad);
+}
+.gm-nb-say {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 28px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+/* the last shapes after a mistake; the ones that were the same are framed */
+.gm-nb-row {
+  display: flex;
+  gap: 2px;
+}
+.gm-nb-row > span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid transparent;
+  border-radius: 7px;
+}
+.gm-nb-row .on {
+  border-color: var(--game-ink);
+  color: var(--game-ink);
+}
+.gm-nb-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-nb-strip li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 13px;
+  text-align: center;
+}
+.gm-nb-strip .bad {
+  border-color: var(--bad);
+}
+.gm-nb-mine {
+  color: var(--bad-ink);
+}
+.gm-nb-guide {
+  margin: 12px 0;
+}
+.gm-nb-guide > div {
+  display: flex;
+  gap: 8px;
+}
+.gm-nb-guide span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink-3);
+}
+.gm-nb-guide .on {
+  border-color: var(--game-ink);
+  color: var(--game-ink);
+}
+.gm-nb-guide figcaption {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-2);
+}

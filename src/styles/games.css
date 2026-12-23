@@ -1,0 +1,601 @@
+/* 역량검사 games: the frame around a play. Each game keeps its own drawing in src/games/<id>/<id>.css. */
+
+/* ---------------------------------------------------------------- the play screen: never scrolls, never moves */
+.gm-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);
+  background: var(--bg);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.gm-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 12px 0 4px;
+}
+.gm-bar-label {
+  flex: 1;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gm-step,
+.gm-right,
+.gm-clock {
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.gm-clock {
+  min-width: 2.6em;
+  text-align: right;
+  color: var(--ink);
+}
+.gm-time {
+  height: 5px;
+  background: var(--line);
+}
+.gm-time i {
+  display: block;
+  height: 100%;
+  background: var(--game);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.gm-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gm-board {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 16px;
+  text-align: center;
+}
+.gm-pad {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px calc(var(--safe-bottom) + 16px);
+}
+
+/* keys: large, flat, the same place all the time */
+.gm-tap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 72px;
+  padding: 8px;
+  border: 2px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 750;
+  font-size: 18px;
+  line-height: 1.25;
+  touch-action: none;
+}
+.gm-tap:active:not([aria-disabled]) {
+  background: var(--game-soft);
+  border-color: var(--game-ink);
+}
+.gm-tap[aria-disabled] {
+  color: var(--ink-3);
+  background: var(--surface);
+}
+.gm-tap[data-look='on'] {
+  border-color: var(--game-ink);
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-tap[data-look='ok'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+}
+.gm-tap[data-look='bad'] {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.gm-tap[data-look='dim'] {
+  color: var(--ink-3);
+}
+.gm-wide {
+  grid-column: 1 / -1;
+}
+
+/* countdown, card between rounds, pause */
+.gm-card {
+  position: absolute;
+  inset: calc(var(--safe-top) + 53px) 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  background: var(--bg);
+  text-align: center;
+}
+.gm-count {
+  font-size: 72px;
+  line-height: 1;
+  color: var(--game-ink);
+}
+.gm-card-t {
+  max-width: 18em;
+  font-size: 19px;
+  font-weight: 700;
+  white-space: pre-line;
+}
+
+/* a phone on its side */
+.gm-upright {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  .gm-upright {
+    display: block;
+  }
+}
+.gm-pause-btns {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 300px);
+  margin-top: 8px;
+}
+
+/* opened by its address: a start button first */
+.gm-ready {
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: calc(var(--safe-top) + 16px) 24px calc(var(--safe-bottom) + 16px);
+  text-align: center;
+}
+.gm-ready .btn.block {
+  max-width: 340px;
+  margin-top: 12px;
+}
+
+/* ---------------------------------------------------------------- result */
+.gm-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 100dvh;
+  padding: calc(var(--safe-top) + 24px) 16px 0;
+  text-align: center;
+}
+.gm-score {
+  margin: 0;
+  font-size: 56px;
+  line-height: 1.1;
+  color: var(--game-ink);
+}
+.gm-compare {
+  max-width: 24em;
+  font-weight: 700;
+}
+.gm-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 28px;
+  margin: 0;
+}
+.gm-facts dt {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.gm-facts dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 750;
+}
+.gm-advice {
+  max-width: 24em;
+  color: var(--ink-2);
+}
+.gm-result > .small,
+.gm-compare,
+.gm-advice {
+  text-wrap: balance;
+}
+/* Hamchiz's card uses the whole width whatever is in it */
+.gm-result > .card {
+  width: 100%;
+}
+.gm-review {
+  width: 100%;
+  text-align: left;
+}
+.gm-review summary,
+.gm-guide summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.gm-review summary::-webkit-details-marker,
+.gm-guide summary::-webkit-details-marker {
+  display: none;
+}
+.gm-review summary::after,
+.gm-guide summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: -4px 4px 0;
+  border: solid var(--ink-3);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.gm-review[open] summary::after,
+.gm-guide[open] summary::after {
+  margin-top: 5px;
+  transform: rotate(-135deg);
+}
+.gm-result-btns {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+  align-self: stretch;
+  margin: auto -16px 0;
+  padding: 10px 16px calc(var(--safe-bottom) + 14px);
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.gm-result-btns.asleep {
+  pointer-events: none;
+}
+
+/* ---------------------------------------------------------------- the list and the page of a game */
+.gm-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.gm-page > .title {
+  padding: 4px 2px 0;
+}
+.gm-page p.faint {
+  padding: 0 2px;
+}
+.gm-page .section-title {
+  margin-top: 8px;
+}
+.gm-sign {
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 25%;
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-sign svg {
+  width: 78%;
+  height: 78%;
+}
+.gm-sign .f {
+  fill: currentColor;
+}
+.gm-sign .t {
+  fill: currentColor;
+  fill-opacity: 0.22;
+}
+.card.gm-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-color: var(--game-ink);
+}
+.gm-next .small,
+.gm-next .h2,
+.gm-row .grow > span {
+  display: block;
+}
+.gm-next-ask {
+  color: var(--game-ink);
+  font-weight: 700;
+}
+.gm-next-go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--game);
+  color: var(--game-on);
+}
+.gm-row {
+  padding-block: 12px;
+}
+/* .li takes the line between the rows away */
+.gm-page .list > * + * {
+  border-top: 1px solid var(--line);
+}
+.gm-row > svg {
+  flex: none;
+  color: var(--ink-3);
+}
+.gm-row .small {
+  line-height: 1.4;
+}
+.gm-row .gm-last {
+  margin-top: 3px;
+  color: var(--ink-2);
+}
+.gm-last b {
+  color: var(--game-ink);
+}
+.gm-note {
+  display: grid;
+  gap: 6px;
+  padding: 6px 2px;
+}
+
+.gm-intro {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 2px;
+}
+.gm-guide.card {
+  padding: 0 16px;
+}
+.gm-guide summary {
+  justify-content: space-between;
+}
+.gm-guide-in {
+  padding: 2px 0 16px;
+}
+.gm-guide-in > * + * {
+  margin-top: 12px;
+}
+.gm-start {
+  display: grid;
+  gap: 11px;
+}
+.gm-start .section-title {
+  margin-bottom: -6px;
+}
+.gm-choice {
+  display: grid;
+  gap: 4px;
+}
+.gm-choice > .small,
+.gm-choice > .tiny,
+.gm-start > p {
+  padding: 0 2px;
+}
+.gm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gm-chips .on {
+  border-color: var(--game-ink);
+  background: var(--game-soft);
+  color: var(--game-ink);
+}
+/* the edge of the button above needs room */
+.gm-start .btn {
+  margin-top: 5px;
+}
+.gm-tips {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 2px 0 20px;
+}
+.gm-tips li::marker {
+  color: var(--game-ink);
+}
+
+/* own results */
+.gm-say {
+  margin: 0 2px 10px;
+  font-weight: 700;
+}
+.gm-parts {
+  display: grid;
+  gap: 10px;
+  margin: 0 2px 8px;
+  padding: 0;
+  list-style: none;
+}
+.gm-parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  font-size: 15px;
+}
+.gm-parts .num {
+  font-weight: 700;
+}
+.gm-parts .weak {
+  font-weight: 750;
+}
+.gm-part-bar {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.gm-part-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--game-ink);
+}
+.gm-once {
+  padding: 0 2px;
+}
+.gm-once b,
+.gm-trend-now b {
+  font-size: 20px;
+  color: var(--ink);
+}
+.gm-trend {
+  margin: 0;
+  padding: 0 2px;
+}
+.gm-trend-now {
+  color: var(--ink-2);
+}
+.gm-trend-plot {
+  position: relative;
+  height: 138px;
+  padding: 28px 12px 0 50px;
+  /* the two lines of the scale */
+  border-bottom: 1px solid var(--line-2);
+}
+.gm-trend-plot::before {
+  content: '';
+  position: absolute;
+  inset: 28px 0 auto 44px;
+  border-top: 1px solid var(--line);
+}
+.gm-trend-y {
+  position: absolute;
+  left: 0;
+  width: 40px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: right;
+  color: var(--ink-3);
+}
+.gm-trend-y.hi {
+  top: 20px;
+}
+.gm-trend-y.lo {
+  bottom: 0;
+}
+.gm-trend-in {
+  position: relative;
+  height: 100%;
+  touch-action: pan-y;
+}
+.gm-trend-in svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.gm-trend-in polyline {
+  fill: none;
+  stroke: var(--game-ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.gm-trend-in i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--game-ink);
+}
+.gm-trend-in i.on {
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+}
+.gm-trend-in i.best {
+  background: var(--bg);
+  box-shadow: inset 0 0 0 3px var(--game-ink), 0 0 0 2px var(--bg);
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+}
+.gm-trend-in i.best.on {
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+}
+.gm-trend-in em {
+  position: absolute;
+  transform: translate(-50%, -26px);
+  white-space: nowrap;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 16px;
+  pointer-events: none;
+}
+.gm-trend-x {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 6px;
+  padding-left: 44px;
+}
+.gm-plays {
+  margin: 0 2px;
+  padding: 0;
+  list-style: none;
+}
+.gm-plays li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 0;
+}
+.gm-plays li + li {
+  border-top: 1px solid var(--line);
+}
+.gm-plays b {
+  flex: none;
+  min-width: 52px;
+}
+.gm-plays .faint {
+  flex: none;
+}
+.gm-best {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: var(--game-soft);
+  color: var(--game-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gm-missing {
+  margin-top: 14px;
+}

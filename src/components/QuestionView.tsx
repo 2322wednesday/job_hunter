@@ -1,0 +1,124 @@
+// One question as the learner sees it: question sentence, shared passage, body, choices.
+import { memo, useState } from 'react';
+import type { AssetInfo, Choice } from '../types/question';
+import { useLibrary, type LibQuestion } from '../pack/library';
+import { richPlain } from '../lib/rich';
+import { Blocks, PackId, PackImage, Zoom } from './Blocks';
+import { Icon } from './Icon';
+import { Rich } from './Rich';
+
+export const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
+
+/** Rough width of a text in digits (Hangul counts double). */
+const width = (s: string) => [...s].reduce((n, c) => n + (c > '\u10ff' ? 2 : /[MWmw%]/.test(c) ? 1.5 : 1), 0);
+
+/** Short answers and small figures sit in 2-3 columns like in print, so a table above them stays in view. */
+export function choiceColumns(choices: Choice[], assets: Record<string, AssetInfo> = {}): 1 | 2 | 3 {
+  if (choices.some((c) => 'img' in c)) return choices.some((c) => 'img' in c && (assets[c.img]?.w ?? 0) > 240) ? 1 : 2;
+  const w = Math.max(...choices.map((c) => ('t' in c ? (c.t.includes('\n') ? 99 : width(richPlain(c.t))) : 0)));
+  return w <= 6 ? 3 : w <= 13 ? 2 : 1;
+}
+
+/** Our own remark about a slip of the book. */
+const Remark = ({ text, title }: { text: string; title: string }) => (
+  <div className="remark">
+    <Icon name="info" size={16} title={title} />
+    <span>
+      <Rich text={text} />
+    </span>
+  </div>
+);
+
+export const QuestionBody = memo(function QuestionBody({ q }: { q: LibQuestion }) {
+  return (
+    <PackId.Provider value={q.pack}>
+      <div className="q-stem">
+        <Rich text={q.stem} />
+      </div>
+      {q.fix && <Remark text={q.fix} title="바로잡기" />}
+      {q.shared && <Blocks blocks={q.shared} />}
+      {q.body && <Blocks blocks={q.body} />}
+    </PackId.Provider>
+  );
+});
+
+export interface ChoicesProps {
+  q: LibQuestion;
+  /** picked choice, 1-based; 0 = none */
+  pick: number;
+  /** absent = read only */
+  onPick?: (n: number) => void;
+  /** choices crossed out by the learner */
+  struck?: readonly number[];
+  /** present = tapping a choice crosses it out instead of picking it */
+  onStrike?: (n: number) => void;
+  /** show which one is right */
+  reveal?: boolean;
+}
+
+export function Choices({ q, pick, onPick, struck = [], onStrike, reveal }: ChoicesProps) {
+  const cols = choiceColumns(q.choices, useLibrary((s) => s.packs.find((p) => p.pack.id === q.pack)?.pack.assets));
+  const [large, setLarge] = useState(false);
+  // the words for a chart hold its values, which can be hard to read in the print
+  const pics = q.choices.flatMap((c, i) => ('img' in c ? [{ id: c.img, alt: c.alt, label: CIRCLED[i], caption: c.alt.includes('그래프') ? c.alt : undefined }] : []));
+  return (
+    <PackId.Provider value={q.pack}>
+      <div className={`choices c${cols}`} role={onStrike ? 'group' : 'radiogroup'} aria-label={onStrike ? '지울 선택지' : '선택지'}>
+        {q.choices.map((c, i) => {
+          const n = i + 1;
+          const right = reveal && n === q.answer;
+          const wrong = reveal && n === pick && !right;
+          const cls = ['choice', n === pick && !reveal && 'sel', right && 'right', wrong && 'wrong', struck.includes(n) && 'struck'].filter(Boolean).join(' ');
+          return (
+            <button
+              key={n}
+              type="button"
+              className={cls}
+              role={onStrike ? undefined : 'radio'}
+              aria-checked={onStrike ? undefined : n === pick}
+              aria-pressed={onStrike ? struck.includes(n) : undefined}
+              disabled={reveal || (!onPick && !onStrike)}
+              onClick={() => (onStrike ? onStrike(n) : onPick?.(n))}
+            >
+              <span className="choice-n">{CIRCLED[i]}</span>
+              <span className="choice-t">{'img' in c ? <PackImage id={c.img} alt={c.alt} /> : <Rich text={c.t} />}</span>
+              {(right || wrong) && (
+                <span className="choice-mark">
+                  <Icon name={right ? 'check' : 'x'} size={16} title={right ? '정답' : '내 답'} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {pics.length > 1 && (
+        <div className="qb-tools">
+          <button type="button" onClick={() => setLarge(true)}>
+            <Icon name="zoom" size={16} /> 선택지 크게 보기
+          </button>
+        </div>
+      )}
+      {large && <Zoom pics={pics} onClose={() => setLarge(false)} />}
+    </PackId.Provider>
+  );
+}
+
+/** The solution: the book's explanation and its tips. */
+export const Solution = memo(function Solution({ q }: { q: LibQuestion }) {
+  return (
+    <PackId.Provider value={q.pack}>
+      <div className="sol">
+        <Blocks blocks={q.sol} />
+        {q.tip && q.tip.length > 0 && (
+          <div className="sol-tip">
+            <div className="sol-tip-h">
+              <Icon name="bolt" size={16} /> 빠른 풀이
+            </div>
+            <Blocks blocks={q.tip} />
+          </div>
+        )}
+        {q.note && <Remark text={q.note} title="참고" />}
+      </div>
+    </PackId.Provider>
+  );
+});

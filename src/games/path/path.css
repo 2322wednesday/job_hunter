@@ -1,0 +1,256 @@
+/* 길 만들기 */
+.gm-pa-c0 {
+  --who: #d4680c;
+}
+.gm-pa-c1 {
+  --who: #2a74d6;
+}
+.gm-pa-c2 {
+  --who: #c22f86;
+}
+.gm-pa-board {
+  gap: 6px;
+  padding: 6px 8px 4px;
+}
+.gm-pa-info {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 400px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 26px;
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.gm-pa-info b {
+  display: inline-block;
+  min-width: 1.2em;
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink);
+}
+.gm-pa-info .low,
+.gm-pa-info .low b {
+  color: var(--bad-ink);
+}
+/* the field is as large as the room that is left */
+.gm-pa-room {
+  container-type: size;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  /* a square, so that the lines above and below stay near the field */
+  max-height: calc(min(100vw, var(--maxw)) - 16px);
+}
+.gm-pa-field {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+.gm-pa-field.sent {
+  opacity: 0.45;
+}
+.gm-pa-pic {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+/* the 25 cells: 38 of 376 units are the ring */
+.gm-pa-cells {
+  position: absolute;
+  inset: calc(100% * 38 / 376);
+  display: grid;
+  grid-template: repeat(5, 1fr) / repeat(5, 1fr);
+  touch-action: none;
+}
+/* a stroke in an outer cell may begin in the ring, a few pixels before the corner */
+.gm-pa-cells::before {
+  content: '';
+  position: absolute;
+  inset: -6%;
+}
+.gm-pa-cells button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+.gm-pa-say {
+  flex: none;
+  height: 24px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+/* the picture */
+.gm-pa-ground {
+  fill: var(--card);
+  stroke: var(--line-2);
+  stroke-width: 2;
+}
+.gm-pa-grid {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 1.2;
+}
+.gm-pa-marked {
+  fill: var(--game-soft);
+}
+.gm-pa-fence {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+.gm-pa-fence.new {
+  stroke: var(--game-ink);
+}
+.gm-pa-fence.ghost {
+  opacity: 0.45;
+}
+.gm-pa-fence.going {
+  opacity: 0.25;
+}
+.gm-pa-body {
+  fill: var(--who);
+  stroke: var(--who);
+}
+.gm-pa-body circle {
+  stroke: none;
+}
+.gm-pa-fur {
+  fill: #fff4e0;
+}
+.gm-pa-eye {
+  fill: #2a211a;
+}
+.gm-pa-mouth {
+  fill: none;
+  stroke: #2a211a;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gm-pa-hole {
+  fill: #2a211a;
+  stroke: var(--who);
+}
+.gm-pa-arrow {
+  fill: var(--who);
+  stroke: var(--who);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.gm-pa-gate {
+  stroke: var(--who);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.gm-pa-way {
+  fill: none;
+  stroke: var(--who);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.gm-pa-no circle {
+  fill: var(--bad);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.gm-pa-no path {
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* keys */
+.gm-pa-pad {
+  grid-template-columns: 1fr 1fr 1.5fr;
+}
+.gm-pa-pad .gm-tap {
+  min-height: 68px;
+  padding: 6px 8px;
+  font-size: 15px;
+}
+.gm-pa-pad .gm-pa-go {
+  font-size: 19px;
+}
+.gm-pa-pad .gm-pa-go:not([aria-disabled]) {
+  border-color: var(--game);
+  background: var(--game);
+  color: var(--game-on);
+}
+@media (max-height: 600px) {
+  .gm-pa-pad {
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+  }
+}
+
+/* result and guide */
+.gm-pa-missed {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-pa-missed li,
+.gm-pa-guide {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.gm-pa-missed li {
+  padding: 8px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.gm-pa-missed figure,
+.gm-pa-guide figure {
+  margin: 0;
+  text-align: center;
+}
+.gm-pa-missed figcaption,
+.gm-pa-guide figcaption {
+  font-size: 14px;
+  font-weight: 700;
+}
+.gm-pa-missed .bad {
+  color: var(--bad-ink);
+}
+.gm-pa-missed .ok {
+  color: var(--ok-ink);
+}
+.gm-pa-guide {
+  margin: 12px 0;
+}
+.gm-pa-guide figure:only-child {
+  grid-column: 1 / -1;
+  width: calc(50% - 4px);
+  margin: 0 auto;
+}
+/* small pictures, so bolder lines */
+.gm-pa-guide .gm-pa-fence {
+  stroke-width: 15;
+}
+.gm-pa-guide .gm-pa-way {
+  stroke-width: 7;
+}
+.gm-pa-missed .gm-pa-fence {
+  stroke-width: 11;
+}
+.gm-pa-missed .gm-pa-way {
+  stroke-width: 5.5;
+}

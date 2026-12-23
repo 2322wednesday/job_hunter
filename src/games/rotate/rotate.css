@@ -1,0 +1,249 @@
+/* 도형 회전하기. Heights in cqh: the board gives its pictures what is left between the bar and the keys. */
+.gm-ro-board {
+  --pic: min((100cqw - 30px) / 2, 100cqh - 96px, 210px);
+  container-type: size;
+  gap: 8px;
+  padding: 8px 16px;
+}
+.gm-ro-board.band {
+  --pic: min((100cqw - 30px) / 2, 100cqh - 192px, 210px);
+}
+.gm-ro-pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gm-ro-pic {
+  margin: 0;
+}
+.gm-ro-pic figcaption {
+  height: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.gm-ro-pic svg {
+  display: block;
+  width: var(--pic);
+  height: var(--pic);
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+}
+.gm-ro-pair[data-look='ok'] .mark svg {
+  border-color: var(--ok);
+}
+.gm-ro-pair[data-look='bad'] .mark svg {
+  border-color: var(--bad);
+}
+.gm-ro-arrow {
+  flex: none;
+  margin-top: 22px;
+  color: var(--ink-3);
+}
+/* the lines between the cells of a block figure */
+.gm-ro-seam {
+  stroke: var(--card);
+}
+
+.gm-ro-slots {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 5px;
+  width: calc(2 * var(--pic) + 30px);
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-ro-slots li {
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border: 2px dashed var(--line-2);
+  border-radius: 9px;
+}
+.gm-ro-slots .on {
+  border-style: solid;
+  background: var(--game-soft);
+  border-color: var(--game-soft);
+  color: var(--game-ink);
+}
+.gm-ro-line {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  height: 22px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.gm-ro-line .num {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.gm-ro-line b {
+  display: inline-block;
+  min-width: 1.3em;
+  text-align: right;
+  font-weight: 800;
+  color: var(--ink);
+}
+.gm-ro-line .low,
+.gm-ro-line .low b {
+  color: var(--bad-ink);
+}
+
+/* 연습: the picture so far, or the shortest way */
+.gm-ro-band {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 88px;
+}
+.gm-ro-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.gm-ro-now svg {
+  width: 88px;
+  height: 88px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+.gm-ro-way {
+  width: 100%;
+  max-width: 360px;
+  margin: 0;
+}
+.gm-ro-way figcaption {
+  height: 22px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: var(--ok-ink);
+}
+.gm-ro-walk {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.gm-ro-walk > svg {
+  flex: none;
+  color: var(--game-ink);
+}
+.gm-ro-walk > svg[viewBox^='-60'] {
+  width: min(64px, (100% - 84px) / 4);
+  height: auto;
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+/* keys */
+.gm-ro-pad .gm-tap {
+  min-height: 76px;
+  padding: 4px 2px;
+  gap: 3px;
+  font-size: 13.5px;
+}
+/* narrow, so that all four names take two lines */
+.gm-ro-pad .gm-tap span {
+  max-width: 3.6em;
+  line-height: 1.2;
+}
+.gm-ro-pad .gm-tap:nth-child(n + 5) {
+  min-height: 64px;
+  font-size: 15px;
+}
+.gm-ro-pad .gm-tap:nth-child(n + 5) span {
+  max-width: 5em;
+}
+.gm-ro-pad .gm-ro-go {
+  grid-column: span 2;
+}
+.gm-ro-pad .gm-ro-go:not([aria-disabled]) {
+  border-color: var(--game);
+  background: var(--game);
+  color: var(--game-on);
+}
+.gm-ro-pad .gm-ro-go:nth-child(n + 5) {
+  font-size: 19px;
+}
+@media (max-height: 600px) {
+  .gm-ro-pad {
+    gap: 8px;
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+  }
+}
+
+/* result and guide */
+.gm-ro-missed {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-ro-missed li {
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  text-align: center;
+}
+.gm-ro-missed li > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.gm-ro-missed li > div.bad {
+  color: var(--bad-ink);
+}
+.gm-ro-missed li > div span {
+  margin-right: 4px;
+  font-weight: 700;
+}
+.gm-ro-missed .gm-ro-way {
+  margin: 0 auto;
+}
+.gm-ro-four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  margin: 12px 0;
+}
+.gm-ro-four figure {
+  margin: 0;
+}
+.gm-ro-four figcaption {
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.gm-ro-four .gm-ro-walk > svg[viewBox^='-60'] {
+  width: 58px;
+}
+p + .gm-ro-way {
+  max-width: none;
+  margin: 12px 0;
+}

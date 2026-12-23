@@ -1,0 +1,366 @@
+/* 약속 정하기. The friend above, below it one square for the lists and the options alike, at the bottom room for 다음. */
+.gm-pr {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.gm-pr-top {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 76px;
+}
+.gm-pr-face {
+  width: clamp(60px, 15cqh, 104px);
+  aspect-ratio: 1;
+}
+.gm-pr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 4.5em;
+  font-size: 20px;
+  line-height: 1.3;
+}
+.gm-pr-side b {
+  min-height: 1.3em;
+}
+.gm-pr-dots {
+  display: flex;
+  gap: 7px;
+}
+.gm-pr-dots i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+}
+.gm-pr-dots .on {
+  border-color: var(--game-ink);
+  background: var(--game-ink);
+}
+.gm-pr-ask {
+  display: flex;
+  flex-direction: column;
+  padding: 0 16px;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+}
+.gm-pr-ask small {
+  font-size: 17px;
+  color: var(--ok-ink);
+}
+.gm-pr-foot {
+  flex: none;
+  display: grid;
+  align-content: center;
+  width: 100%;
+  height: calc(var(--safe-bottom) + 84px);
+  padding: 0 16px var(--safe-bottom);
+}
+.gm-pr-next {
+  min-height: 60px;
+  border-color: var(--game);
+  background: var(--game);
+  color: var(--game-on);
+}
+
+/* ---------------------------------------------------------------- the square */
+.gm-pr-sheet {
+  --side: min(100cqw - 24px, 100cqh - 164px, 440px);
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 10px;
+  width: var(--side);
+  height: var(--side);
+}
+.gm-pr-item {
+  --w: calc((var(--side) - 20px) / 3);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--w);
+  height: var(--w);
+  min-height: 0;
+  padding: 5px;
+  border: 2px solid var(--line-2);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+}
+.gm-pr-sheet .gm-tap[aria-disabled] {
+  background: var(--card);
+  color: var(--ink);
+}
+/* 4 things: 2 × 2, 8 dishes: 4 × 2, seven days: 4 + 3 */
+[data-phase='list'][data-n='4'] {
+  padding: 0 calc((var(--side) - 10px) / 6);
+}
+[data-kind='day']:not([data-phase='list']) .gm-pr-item,
+.gm-pr-sheet[data-n='8'] .gm-pr-item {
+  --w: calc((var(--side) - 30px) / 4);
+  height: calc(var(--w) * 1.25);
+}
+.gm-pr-sheet[data-n='8'],
+[data-kind='day']:not([data-phase='list']) {
+  row-gap: 14px;
+}
+.gm-pr-item > svg {
+  display: block;
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+.gm-pr-day {
+  font-size: clamp(30px, calc(var(--w) * 0.44), 52px);
+  line-height: 1.1;
+}
+.gm-pr-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+/* dishes and houses stand on the same light ground in both themes: they are drawn for it */
+.gm-pr-sheet[data-kind='menu'] .gm-pr-item {
+  background: #fffaf0;
+  color: #2a211a;
+}
+.gm-pr-sheet[data-kind='bus'] .gm-pr-item {
+  height: calc(var(--w) * 0.86);
+}
+/* a bus from the front: the number is its window, two lights below */
+.gm-pr-bus {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 7% 7% 24%;
+  border-radius: 12px;
+  background: #2f7d5b;
+  color: #1d1a16;
+}
+.gm-pr-bus b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  background: #fffdf5;
+  font-size: clamp(30px, 10.5cqw, 46px);
+  line-height: 1;
+}
+.gm-pr-bus i {
+  position: absolute;
+  bottom: 7%;
+  width: 13%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffd95a;
+}
+.gm-pr-bus b + i {
+  left: 9%;
+}
+.gm-pr-bus i + i {
+  right: 9%;
+}
+
+/* ---------------------------------------------------------------- the town */
+.gm-pr-town {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.gm-pr-town > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+}
+/* the crossroads */
+.gm-pr-town::before,
+.gm-pr-town::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(50% - 4px);
+  background: var(--line-2);
+}
+.gm-pr-town::after {
+  inset: calc(50% - 4px) 0;
+}
+.gm-pr-place {
+  position: relative;
+  min-height: 0;
+  padding: 5px;
+  border: 4px solid var(--line-2);
+  border-radius: 12px;
+  background: #fffaf0;
+}
+.gm-pr-sheet .gm-pr-place[aria-disabled] {
+  background: #fffaf0;
+}
+.gm-pr-place > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gm-pr-town[data-phase='list'] .gm-pr-place,
+.gm-pr-town[data-phase='blank'] .gm-pr-place {
+  border-color: transparent;
+  background: var(--surface);
+}
+.gm-pr-town[data-phase='list'] .gm-pr-place svg,
+.gm-pr-town[data-phase='blank'] .gm-pr-place > svg {
+  opacity: 0.16;
+  filter: grayscale(1);
+}
+.gm-pr-town[data-phase='list'] .gm-pr-place[data-lit] {
+  border-color: var(--game-ink);
+  background: #fffaf0;
+}
+.gm-pr-town[data-phase='list'] .gm-pr-place[data-lit] > svg {
+  opacity: 1;
+  filter: none;
+}
+
+/* ---------------------------------------------------------------- answered */
+.gm-pr-sheet .gm-tap[data-look='on'],
+.gm-pr-sheet .gm-tap:active:not([aria-disabled]) {
+  outline: 4px solid var(--game-ink);
+  outline-offset: 0;
+  border-color: var(--game-ink);
+}
+.gm-pr-sheet .gm-tap[data-look='ok'] {
+  outline: 5px solid var(--ok);
+  border-color: var(--ok);
+  z-index: 1;
+}
+.gm-pr-sheet .gm-tap[data-look='bad'] {
+  outline: 5px solid var(--bad);
+  border-color: var(--bad);
+  z-index: 1;
+}
+.gm-pr-sheet .gm-tap[data-look='dim'] > :not(.gm-pr-who) {
+  opacity: 0.45;
+}
+.gm-pr-who {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  display: flex;
+  gap: 1px;
+  padding: 2px 3px;
+  border-radius: 8px;
+  background: var(--bg);
+  transform: translateX(-50%);
+}
+/* above the dish: its name stays readable */
+[data-kind='menu'] .gm-pr-who {
+  top: -9px;
+  bottom: auto;
+}
+.gm-pr-who svg {
+  flex: none;
+}
+
+/* ---------------------------------------------------------------- guide and review */
+.gm-pr-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.gm-pr-row > svg {
+  flex: none;
+  margin-right: 4px;
+}
+.gm-pr-row > span {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 44px;
+  padding: 2px;
+  border: 2px solid var(--line-2);
+  border-radius: 9px;
+  background: var(--card);
+}
+.gm-pr-row > .on {
+  border: 3px solid var(--ok);
+}
+.gm-pr-row[data-kind='menu'] > span,
+.gm-pr-row[data-kind='place'] > span {
+  background: #fffaf0;
+}
+.gm-pr-row span svg {
+  width: 38px;
+  height: 36px;
+}
+.gm-pr-row .gm-pr-day {
+  font-size: 19px;
+}
+.gm-pr-row .gm-pr-bus {
+  padding: 0;
+  border-radius: 5px;
+  background: none;
+}
+.gm-pr-row .gm-pr-bus b {
+  background: none;
+  font-size: 18px;
+  color: var(--ink);
+}
+.gm-pr-row .gm-pr-bus i {
+  display: none;
+}
+.gm-pr-guide {
+  margin: 10px 0 14px;
+}
+.gm-pr-guide p {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+.gm-pr-pick {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-2);
+}
+.gm-pr-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gm-pr-review li {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.gm-pr-review p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  font-size: 15px;
+}
+.gm-pr-review p span {
+  margin-left: auto;
+  color: var(--bad-ink);
+}
+.gm-pr-good {
+  color: var(--ok-ink);
+}

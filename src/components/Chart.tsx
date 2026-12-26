@@ -366,7 +366,7 @@ function Points({ b, series, w, font }: Drawn) {
   const names = besidePoints(
     px.map((a, i) => ({ x: sx(a), y: sy(py[i]) })),
     b.x,
-    { l: left, r: w, t: 0, b: h - foot },
+    { l: left, r: w, t: 0, b: h - foot + font / 2 },
     font,
   );
   return (

@@ -177,6 +177,232 @@
   font-size: 0.9em;
 }
 
+/* charts drawn by the app (components/Chart.tsx) */
+.ch {
+  padding: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 0.71em;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.ch-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-bottom: 3px;
+}
+.ch-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+}
+.ch-key {
+  flex: none;
+}
+.ch-fill {
+  fill: var(--s);
+}
+.ch-line {
+  fill: none;
+  stroke: var(--s);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ch-dot {
+  fill: var(--s);
+  stroke: var(--card);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+.ch-base {
+  stroke: var(--line-2);
+}
+.ch-grid {
+  stroke: var(--line);
+}
+.ch-hit {
+  fill: transparent;
+}
+.ch-at {
+  fill: var(--surface);
+}
+.ch-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.ch-scroll.wide {
+  background:
+    linear-gradient(to left, var(--card) 30%, transparent) right / 32px 100% no-repeat local,
+    linear-gradient(to left, var(--edge), transparent) right / 12px 100% no-repeat scroll;
+}
+.ch-plot {
+  display: block;
+}
+.ch-v {
+  fill: var(--ink);
+  font-weight: 600;
+  text-anchor: middle;
+}
+.ch-v.line {
+  stroke: var(--card);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.ch-v.stack {
+  fill: var(--on);
+}
+.ch-v.off {
+  opacity: 0.3;
+}
+.ch-tick {
+  fill: var(--ink-2);
+}
+.ch-x,
+.ch-values {
+  display: grid;
+  text-align: center;
+}
+.ch-x {
+  padding-top: 5px;
+  color: var(--ink-2);
+}
+.ch .steps > :not(.ch-high) {
+  width: max-content;
+  max-width: 200%; /* of its column */
+}
+.ch-x > .on,
+.ch-values > .on {
+  font-weight: 700;
+  color: var(--ink);
+}
+.ch-high {
+  margin: 1px 3px 0;
+  border-top: 1px solid var(--line-2);
+}
+.ch-row {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.ch-values {
+  font-weight: 600;
+}
+.ch-values > .off {
+  opacity: 0.45;
+}
+.ch-lying {
+  margin-top: 8px;
+}
+.ch-lying:first-child {
+  margin-top: 0;
+}
+.ch-lying > span {
+  color: var(--ink-2);
+}
+.ch-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+}
+.ch-bar > i {
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--s);
+}
+.ch-parts {
+  display: flex;
+  gap: 2px;
+}
+.ch-parts > b {
+  align-self: center;
+  flex: none;
+  margin-left: 2px;
+}
+.ch-parts > span {
+  display: grid;
+  place-items: center;
+  flex: 1 1 0;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--s);
+  color: var(--on);
+  font-weight: 600;
+}
+.ch-pies {
+  display: flex;
+  gap: 10px;
+}
+.ch-pie {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+}
+.ch-pies.many .ch-pie {
+  flex-direction: column;
+  gap: 6px;
+  text-align: center;
+}
+.ch-pie > svg {
+  flex: none;
+}
+.ch-slice {
+  fill: var(--s);
+  stroke: var(--card);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.ch-pie ul {
+  flex: 1;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.ch-pie li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ch-pie li b {
+  flex: none;
+  margin-left: auto;
+}
+.ch-axis {
+  margin: 0 0 3px;
+  color: var(--ink-2);
+}
+.ch-axis.right {
+  text-align: right;
+}
+.ch-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 44px;
+  margin-bottom: -10px;
+  border: 0;
+  background: none;
+  color: var(--m-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.ch + .qb-table {
+  margin-top: 8px;
+}
+
 /* pictures: scans are black on white, so they keep a white sheet in the dark theme too */
 .qb-fig {
   margin: 0;
@@ -311,8 +537,9 @@
 .choices.c2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* three, or two where the longest choice (--w em) would not fit beside its number: a narrow phone, large text */
 .choices.c3 {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(calc((100% - 16px) / 3), calc(51px + var(--w) * 1em)), 1fr));
 }
 .choice {
   position: relative;

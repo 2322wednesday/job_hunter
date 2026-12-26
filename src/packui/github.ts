@@ -3,6 +3,7 @@
 // Messages never contain the token.
 import { PackError } from '../pack/format';
 import type { PackSource, RemotePack } from '../pack/remote';
+import { TWINS_ID } from '../pack/twins';
 
 /** token = refused · permission = token without Contents · repo = not found for this token · empty = no index.json */
 export type FailKind = 'token' | 'permission' | 'repo' | 'empty' | 'offline' | 'limit' | 'github';
@@ -16,6 +17,7 @@ export class GithubError extends PackError {
 }
 
 export interface IndexResult {
+  /** the packs, then the file of number-changed questions */
   packs: RemotePack[];
   /** "YYYY-MM-DD" when GitHub told us. Browsers may read the header only once GitHub exposes it (not in 2026-12) */
   expires?: string;
@@ -122,14 +124,16 @@ export async function readIndex(src: PackSource, signal?: AbortSignal): Promise<
   const repo = src.repo.split('/').map(encodeURIComponent).join('/');
   const { res, body } = await call(src, `/repos/${repo}/contents/index.json`, signal);
   if (res.ok) {
-    const raw = body as { format?: unknown; packs?: unknown } | null;
+    const raw = body as { format?: unknown; packs?: unknown; twins?: unknown } | null;
     if (typeof raw?.format === 'string' && /^jobhunter\.index\.v(?!1$)/.test(raw.format)) {
       throw new GithubError('github', '문제팩 목록을 읽으려면 더 새로운 앱이 필요해요. 오늘 화면에서 앱을 업데이트한 뒤 다시 확인해 주세요.');
     }
     if (raw?.format !== 'jobhunter.index.v1' || !Array.isArray(raw.packs)) {
       throw new GithubError('empty', '저장소에 연결했지만 문제팩 목록(index.json)을 읽을 수 없어요. 문제팩 저장소가 맞는지 확인해 주세요.');
     }
-    return { packs: raw.packs.filter(isRow), expires: expiryDay(res.headers.get('github-authentication-token-expiration')) };
+    // apart from the packs in index.json: apps that do not know this file would call it a broken pack
+    const twins = (Array.isArray(raw.twins) ? raw.twins : []).filter(isRow).filter((r) => r.id === TWINS_ID);
+    return { packs: [...raw.packs.filter(isRow), ...twins], expires: expiryDay(res.headers.get('github-authentication-token-expiration')) };
   }
   const limit = limited(res, body);
   if (limit) throw limit;

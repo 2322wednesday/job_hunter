@@ -1,8 +1,9 @@
 // Draws the blocks of a question or solution: paragraphs, framed boxes, lists, tables, pictures.
 import { createContext, memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import type { Block, Cell } from '../types/question';
+import type { Block, Cell, ChartOf } from '../types/question';
 import { borrowAsset, useLibrary } from '../pack/library';
+import { Chart } from './Chart';
 import { Icon } from './Icon';
 import { Rich } from './Rich';
 import { tableColumns } from './tableColumns';
@@ -73,6 +74,8 @@ function One({ b }: { b: Block }) {
     }
     case 'img':
       return <Figure b={b} />;
+    case 'chart':
+      return <ChartFigure b={b} />;
   }
 }
 
@@ -114,6 +117,36 @@ function Figure({ b }: { b: Extract<Block, { k: 'img' }> }) {
     </figure>
   );
 }
+
+const Caption = ({ title, unit }: { title?: string; unit?: string }) =>
+  (title || unit) && (
+    <div className="qb-cap">
+      {title && (
+        <span className="qb-cap-t">
+          <Rich text={title} />
+        </span>
+      )}
+      {unit && (
+        <span className="qb-unit">
+          <Rich text={unit} />
+        </span>
+      )}
+    </div>
+  );
+
+/** A chart that the app draws. Nobody can read exact values from the place of a point: those get a table as well. */
+const ChartFigure = ({ b }: { b: ChartOf }) => (
+  <figure className="qb-fig">
+    <Caption title={b.title} unit={b.unit && b.title?.includes(b.unit) ? undefined : b.unit} />
+    <Chart b={b} />
+    {b.kind === 'points' && <TableBlock b={{ k: 'table', head: [['', ...b.series.map((s) => s.name)]], rows: b.x.map((x, i) => [{ t: x, h: true }, ...b.series.map((s) => s.v[i])]) }} />}
+    {b.note && (
+      <p className="qb-note">
+        <Rich text={b.note} />
+      </p>
+    )}
+  </figure>
+);
 
 // ---------------------------------------------------------------- tables
 const cellOf = (c: Cell) => (typeof c === 'string' ? { t: c } : c);
@@ -178,20 +211,7 @@ function TableBlock({ b }: { b: Extract<Block, { k: 'table' }> }) {
   );
   return (
     <div className="qb-table">
-      {(b.title || b.unit) && (
-        <div className="qb-cap">
-          {b.title && (
-            <span className="qb-cap-t">
-              <Rich text={b.title} />
-            </span>
-          )}
-          {b.unit && (
-            <span className="qb-unit">
-              <Rich text={b.unit} />
-            </span>
-          )}
-        </div>
-      )}
+      <Caption title={b.title} unit={b.unit} />
       <div ref={wrap} className={`qb-scroll ${fit}`} tabIndex={wide ? 0 : undefined} role={wide ? 'region' : undefined} aria-label={wide ? '옆으로 넘겨 보는 표' : undefined}>
         <table>
           {b.head && <thead>{b.head.map((r, i) => row(r, true, i))}</thead>}

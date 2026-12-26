@@ -90,6 +90,7 @@ describe('store', () => {
   it('loads old or partial states and refuses foreign files', () => {
     const m = migrate({ settings: { goalTier: 'hard' } as never, stats: { totalXp: 5, days: { '2026-12-01': { xp: { apt: 5 } } } } as never });
     expect(m.settings.apt.count).toBe(10);
+    expect(migrate({ settings: { apt: { count: 5, order: 'random' } } } as never).settings.apt).toMatchObject({ count: 5, order: 'random', numbers: 'new' });
     expect(m.stats.days['2026-12-01'].n.game).toBe(0);
     expect(() => s().importState({ hello: 1 })).toThrow(/백업/);
     s().importState({ app: 'job-hunter', state: { ...s().snapshot(), marks: { z: 1 } } });

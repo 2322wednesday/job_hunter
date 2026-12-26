@@ -21,6 +21,11 @@ export const TIMER_HINT: Record<AptPrefs['timer'], string> = {
   exam: '시간이 다 되면 세트가 끝나요.',
   off: '시계를 숨겨요. 걸린 시간은 기록에 남아요.',
 };
+export const NUMBERS_WORDS: Record<AptPrefs['numbers'], string> = { new: '숫자 바꿔서', book: '책 그대로' };
+export const NUMBERS_HINT: Record<AptPrefs['numbers'], string> = {
+  new: '전에 푼 계산 문제와 수열은 숫자와 정답이 바뀌어 나와요. 푸는 방법은 같아요.',
+  book: '전에 푼 문제도 책에 있는 숫자 그대로 나와요.',
+};
 export const STATUS_WORDS = { all: '전체', new: '안 푼 문제', wrong: '틀린 문제' } as const;
 export type Status = keyof typeof STATUS_WORDS;
 
@@ -100,7 +105,7 @@ export const rowState = (r: QState | undefined, today: DayKey): RowState => (!r 
 export function rowWords(x: LibQuestion, r: QState | undefined, today: DayKey): string | null {
   if (!r) return null;
   const back = inReview(r) && r.due ? (isDue(r, today) ? '오늘 복습' : `${backWords(r.due, today)} 복습`) : null;
-  return [r.last ? '맞음' : r.pick === 0 ? '모르겠어요' : '틀림', koDuration(r.sec), back, x.sub].filter(Boolean).join(' · ');
+  return [r.last ? '맞음' : r.pick === 0 ? '모르겠어요' : '틀림', koDuration(r.sec), back, x.sub, x.twin && '숫자 바꿈'].filter(Boolean).join(' · ');
 }
 
 const LINE = 110;

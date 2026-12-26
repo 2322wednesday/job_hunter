@@ -1,6 +1,7 @@
 // What the pack screens decide, without DOM or storage.
 import type { RemotePack } from '../pack/remote';
 import type { InstalledPack } from '../pack/storage';
+import { TWINS_ID } from '../pack/twins';
 import type { DayKey } from '../types/state';
 import { addDays, diffDays } from '../lib/dates';
 import { TOKEN_DAYS, type FailKind } from './github';
@@ -19,6 +20,8 @@ export interface PackMeta {
   checkedAt?: number;
   /** last try of the quiet daily check that got an answer */
   triedDay?: DayKey;
+  /** how much the app that read the list understands of it (READS) */
+  reads?: number;
   /** the repository refused us; stays until a check works again */
   problem?: { kind: FailKind; text: string };
   /** last day of the token; `sure` = GitHub or the learner said so, otherwise worked out from our link */
@@ -32,6 +35,12 @@ export interface PackMeta {
 }
 export const EMPTY_META: PackMeta = { index: [], removed: [], hidden: {} };
 
+/** To be raised when the list says something that an older app leaves out. 2: the number-changed questions. */
+export const READS = 2;
+/** What was stored. A list that an older app has read is read again, today, too: the learner updates the app in the
+ *  morning, after it has made its daily check. */
+export const metaOf = (saved: Partial<PackMeta> | undefined): PackMeta => ({ ...EMPTY_META, ...saved, ...(saved?.reads !== READS && { checkedAt: undefined, triedDay: undefined }) });
+
 export interface Update {
   row: RemotePack;
   /** version on the phone; absent = new */
@@ -40,14 +49,17 @@ export interface Update {
   removed: boolean;
 }
 
-/** Packs in the repository that are not on this phone, or only in an older version. */
-export function updatesOf(index: RemotePack[], installed: InstalledPack[], removed: string[]): Update[] {
+/** Files in the repository that are not on this phone, or only in an older version. `twins` = the file of
+ *  number-changed questions that is here. */
+export function updatesOf(index: RemotePack[], installed: InstalledPack[], removed: string[], twins?: { version: number }): Update[] {
   return index.flatMap((row): Update[] => {
-    const have = installed.find((p) => p.pack.id === row.id);
-    if (have) return row.version > have.pack.version ? [{ row, from: have.pack.version, removed: false }] : [];
+    const have = isTwins(row) ? twins?.version : installed.find((p) => p.pack.id === row.id)?.pack.version;
+    if (have !== undefined) return row.version > have ? [{ row, from: have, removed: false }] : [];
     return [{ row, removed: removed.includes(row.id) }];
   });
 }
+
+export const isTwins = (row: { id?: string }): boolean => row.id === TWINS_ID;
 
 /** The end of a new token: what GitHub says, else a year from the day the filled-in form was opened. */
 export function firstExpiry(header: string | undefined, linkAt: number | undefined, today: DayKey, now: number): PackMeta['expires'] {
@@ -87,7 +99,8 @@ export function noticeOf({ sample, connected, meta, updates, job, today, now }: 
     if (meta.expires && diffDays(today, meta.expires.day) <= EXPIRY_NOTICE) list.push({ kind: 'expiry', text: expiryText(meta.expires.day, today), hide: true });
     const wanted = updates.filter((u) => !u.removed);
     const fresh = wanted.filter((u) => u.from === undefined).length;
-    if (wanted.length) list.push({ kind: 'update', text: fresh === wanted.length ? `새 문제팩 ${fresh}개가 있어요` : `문제팩 ${wanted.length}개를 새로 받을 수 있어요`, hide: true });
+    const text = wanted.every((u) => isTwins(u.row)) ? `숫자를 바꾼 문제를 ${fresh ? '' : '새로 '}받을 수 있어요` : fresh === wanted.length ? `새 문제팩 ${fresh}개가 있어요` : `문제팩 ${wanted.length}개를 새로 받을 수 있어요`;
+    if (wanted.length) list.push({ kind: 'update', text, hide: true });
   }
   if (sample) list.push({ kind: 'sample', text: '맛보기 문제뿐이에요 · 문제팩 받기', hide: true });
   return list.find((x) => !(now < (meta.hidden[x.kind] ?? 0))) ?? null;

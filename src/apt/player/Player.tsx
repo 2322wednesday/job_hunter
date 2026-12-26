@@ -10,16 +10,18 @@ import { EmptyState, ProgressBar, Seg, Sheet, toast } from '../../components/ui'
 import { koDuration, prefersReducedMotion, useStudyDay } from '../../lib/platform';
 import { sfx, unlockAudio } from '../../lib/sfx';
 import { useLibrary } from '../../pack/library';
+import { twinKeys } from '../../pack/twins';
 import { keepAwake } from '../../lib/wakelock';
 import { persistNow, useStore } from '../../state/store';
-import { answeredCount, answerNow, clearRun, finishRun, goTo, setPick, targetSec, unmarkable } from '../run';
+import { asked } from '../numbers';
+import { answeredCount, answerNow, clearRun, finishRun, goTo, replaceLostNumbers, setPick, swapNumbers, targetSec, unmarkable } from '../run';
 import { CalcPad } from './CalcPad';
 import { emptyCalc } from './calc';
 import { clockText, noticeFor, paceText, type RunClock } from './clock';
 import { leaveTo } from './leave';
 import { isAnswered, isBooked, nextOpen, openIds, revealBy } from './model';
 import { Pad, type InkSheet } from './Pad';
-import { hasScan, MarkButton, MarkRow, NoteText, QuestionActions, QuestionSheets, SheetHead, Source, Verdict, type QSheet } from './parts';
+import { hasScan, MarkButton, MarkRow, NoteText, QuestionActions, QuestionSheets, SheetHead, Source, TwinChip, Verdict, type QSheet } from './parts';
 import { useRunClock } from './useRunClock';
 
 /** a second tap this soon after the screen changed was meant for the button before */
@@ -27,7 +29,7 @@ const SAME_TAP = 350;
 /** without a touch for this long nobody is reading: the phone may lock itself */
 const IDLE = 5 * 60_000;
 
-type Open = QSheet | 'more' | 'map' | 'submit' | 'leave' | null;
+type Open = QSheet | 'more' | 'map' | 'submit' | 'leave' | 'twin' | null;
 type Panel = 'pad' | 'calc' | null;
 
 const secondsOf = (run: AptRun, qid: string, clock: RunClock) => (run.answers[qid]?.sec ?? 0) + (isBooked(run.answers[qid]) ? 0 : clock.live);
@@ -64,6 +66,8 @@ function Time({ clock, qid }: { clock: RunClock; qid: string }) {
 
 export function Player({ run }: { run: AptRun }) {
   const questions = useLibrary((s) => s.questions);
+  const twins = useLibrary((s) => s.twins);
+  const known = { has: (id: string) => !!asked(run, id, { questions, twins }) };
   const today = useStudyDay();
   const clock = useRunClock(run.id);
   const end = run.prefs.feedback === 'end';
@@ -71,15 +75,17 @@ export function Player({ run }: { run: AptRun }) {
   const total = run.qids.length;
   const i = Math.min(run.i, total - 1);
   const qid = run.qids[i];
-  const q = questions.get(qid);
+  const q = asked(run, qid, { questions, twins });
+  /** the question with these numbers: what is chosen, crossed out and written belongs to them */
+  const key = `${qid}/${run.twins?.[qid] ?? 0}`;
   const answer = run.answers[qid];
   const booked = isBooked(answer);
   const record = useStore((s) => s.q[qid]);
   const textSize = useStore((s) => s.settings.textSize);
 
   /** 'now' mode: picked, not confirmed */
-  const [draft, setDraft] = useState({ qid, pick: 0 });
-  const picked = end || booked ? (answer?.pick ?? 0) : draft.qid === qid ? draft.pick : 0;
+  const [draft, setDraft] = useState({ key, pick: 0 });
+  const picked = end || booked ? (answer?.pick ?? 0) : draft.key === key ? draft.pick : 0;
   const [struck, setStruck] = useState<Record<string, number[]>>({});
   const [striking, setStriking] = useState(false);
   const [open, setOpen] = useState<Open>(null);
@@ -105,6 +111,8 @@ export function Player({ run }: { run: AptRun }) {
   const settled = (f: () => void) => () => {
     if (!tooSoon()) f();
   };
+
+  useEffect(replaceLostNumbers, [questions, twins]);
 
   // ---------------------------------------------------------------- clock
   useEffect(() => clock.time(q && !booked ? qid : null), [clock, qid, q, booked]);
@@ -218,7 +226,7 @@ export function Player({ run }: { run: AptRun }) {
     else sfx.wrong();
   };
 
-  const next = nextOpen(run, questions);
+  const next = nextOpen(run, known);
   const goOn = () => {
     if (tooSoon()) return;
     if (next === null) handIn();
@@ -227,13 +235,13 @@ export function Player({ run }: { run: AptRun }) {
 
   /** two quick taps on a choice are one: the second must not take the first back */
   const twice = (n: number) => {
-    const { key, at } = tapped.current;
-    tapped.current = { key: `${qid}/${n}`, at: performance.now() };
-    return key === tapped.current.key && tapped.current.at - at < SAME_TAP;
+    const before = tapped.current;
+    tapped.current = { key: `${key}/${n}`, at: performance.now() };
+    return before.key === tapped.current.key && tapped.current.at - before.at < SAME_TAP;
   };
   const choose = (n: number) => {
     const to = n === picked ? 0 : n;
-    if (!end) return setDraft({ qid, pick: to });
+    if (!end) return setDraft({ key, pick: to });
     setPick(qid, to || null);
     void persistNow();
   };
@@ -244,14 +252,26 @@ export function Player({ run }: { run: AptRun }) {
 
   const strike = (n: number) => {
     if (twice(n)) return;
-    const have = struck[qid] ?? [];
-    setStruck({ ...struck, [qid]: have.includes(n) ? have.filter((x) => x !== n) : [...have, n] });
+    const have = struck[key] ?? [];
+    setStruck({ ...struck, [key]: have.includes(n) ? have.filter((x) => x !== n) : [...have, n] });
     if (n === picked && !have.includes(n)) choose(n); // takes the pick back
   };
 
+  /** to the numbers of the book, or away from them */
+  const canSwap = !!q && !booked && !run.examId && twinKeys(twins, qid).length > 0;
+  const swap = settled(() => {
+    clock.flush();
+    swapNumbers(qid);
+    void persistNow();
+    close();
+    // the chip that opened the sheet is gone with the changed numbers
+    requestAnimationFrame(() => document.activeElement === document.body && heading.current?.focus({ preventScroll: true }));
+    toast(q?.twin ? '책에 있는 숫자로 바꿨어요.' : '숫자와 정답을 바꿨어요.');
+  });
+
   // ---------------------------------------------------------------- leaving
   const n = answeredCount(run);
-  const openLeft = openIds(run, questions);
+  const openLeft = openIds(run, known);
   const lost = unmarkable(run);
   const leave = () => {
     if (leaving.current) return;
@@ -273,10 +293,10 @@ export function Player({ run }: { run: AptRun }) {
   };
 
   const ink = (): InkSheet => {
-    const have = inks.get(qid);
+    const have = inks.get(key);
     if (have) return have;
     const sheet: InkSheet = { ops: [] };
-    inks.set(qid, sheet);
+    inks.set(key, sheet);
     return sheet;
   };
   const withCalc = q?.area.exam === 'SKCT';
@@ -319,12 +339,15 @@ export function Player({ run }: { run: AptRun }) {
         {q ? (
           <>
             <div className="spread pl-head">
-              <Source q={q} />
+              <span className="pl-from">
+                <Source q={q} />
+                {q.twin && <TwinChip onClick={() => setOpen('twin')} />}
+              </span>
               <MarkButton qid={qid} />
             </div>
-            <div className="q" key={qid}>
+            <div className="q" key={key}>
               <QuestionBody q={q} />
-              <Choices q={q} pick={picked} onPick={booked ? undefined : pickChoice} struck={struck[qid]} onStrike={striking && !booked ? strike : undefined} reveal={booked} />
+              <Choices q={q} pick={picked} onPick={booked ? undefined : pickChoice} struck={struck[key]} onStrike={striking && !booked ? strike : undefined} reveal={booked} />
             </div>
             {!booked && (
               <button type="button" className={`pl-strike ${striking ? 'on' : ''}`} aria-pressed={striking} onClick={() => setStriking(!striking)}>
@@ -344,8 +367,8 @@ export function Player({ run }: { run: AptRun }) {
             )}
           </>
         ) : (
-          <EmptyState icon="book" title="이 문제의 문제팩이 없어요">
-            <p>문제팩을 다시 받으면 이어서 풀 수 있어요. 지금은 건너뛰어도 돼요.</p>
+          <EmptyState icon="book" title={questions.has(qid) ? '이 숫자가 휴대폰에 없어요' : '이 문제의 문제팩이 없어요'}>
+            <p>{questions.has(qid) ? '숫자 바꾼 문제를' : '문제팩을'} 다시 받으면 이어서 풀 수 있어요. 지금은 건너뛰어도 돼요.</p>
             <a className="btn text" href="#/packs">
               문제팩 보기
             </a>
@@ -353,7 +376,7 @@ export function Player({ run }: { run: AptRun }) {
         )}
       </div>
 
-      {shownPanel === 'pad' && <Pad key={qid} sheet={ink()} big={big} onBig={setBig} onClose={() => setPanel(null)} />}
+      {shownPanel === 'pad' && <Pad key={key} sheet={ink()} big={big} onBig={setBig} onClose={() => setPanel(null)} />}
       {shownPanel === 'calc' && <CalcPad calc={calc} onCalc={setCalc} onClose={() => setPanel(null)} />}
 
       {!shownPanel && (
@@ -425,6 +448,15 @@ export function Player({ run }: { run: AptRun }) {
                   </span>
                 </button>
               )}
+              {canSwap && (
+                <button type="button" className="li" onClick={swap}>
+                  <Icon name="refresh" />
+                  <span className="grow">
+                    {q.twin ? '책에 있는 숫자로 풀기' : '숫자 바꿔서 풀기'}
+                    <span className="small muted pl-sub">{q.twin ? '지금은 숫자를 바꾼 문제예요' : '정답도 바뀌고, 푸는 방법은 같아요'}</span>
+                  </span>
+                </button>
+              )}
               <MarkRow qid={qid} />
               <button type="button" className="li" onClick={() => setOpen('note')}>
                 <Icon name="chat" />
@@ -437,6 +469,22 @@ export function Player({ run }: { run: AptRun }) {
             </div>
           )}
           <button type="button" className="btn ghost block" onClick={close}>
+            닫기
+          </button>
+        </div>
+      </Sheet>
+
+      <Sheet open={open === 'twin'} onClose={close} label="숫자를 바꾼 문제">
+        <div className="stack">
+          <SheetHead>숫자를 바꾼 문제예요</SheetHead>
+          <p className="muted">답이 기억나도 다시 풀어 볼 수 있게 숫자와 정답을 바꿨어요. 푸는 방법은 책과 같아요.</p>
+          <p className="muted">늘 책에 있는 숫자로 풀고 싶으면 설정의 「문제 세트」에서 바꿔 주세요. 다음 세트부터 책 그대로 나와요.</p>
+          {canSwap && (
+            <button type="button" className="btn ghost block" onClick={swap}>
+              책에 있는 숫자로 풀기
+            </button>
+          )}
+          <button type="button" className="btn text block" onClick={close}>
             닫기
           </button>
         </div>
@@ -514,8 +562,8 @@ export function Player({ run }: { run: AptRun }) {
   );
 }
 
-/** Answers whose pack is gone: they are safe until the set is handed in. */
-const LostNote = ({ n }: { n: number }) => <p>답한 {n}문제는 문제팩이 없어서 지금 채점할 수 없어요. 문제팩을 다시 받은 뒤에 제출해 주세요.</p>;
+/** Answers whose pack or numbers are gone: they are safe until the set is handed in. */
+const LostNote = ({ n }: { n: number }) => <p>답한 {n}문제는 휴대폰에서 지워져서 지금 채점할 수 없어요. 문제팩 화면에서 다시 받은 뒤에 제출해 주세요.</p>;
 
 let unlocked = false;
 /** iOS lets sound start only from a tap */

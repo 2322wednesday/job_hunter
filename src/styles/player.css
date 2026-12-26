@@ -80,6 +80,37 @@
   font-size: 13px;
   color: var(--ink-3);
 }
+.pl-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+/* the chip has a colour of its own: it must not stick to the first line of the question */
+.pl-head:has(.pl-twin) {
+  padding-bottom: 8px;
+}
+.pl-twin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--m-soft);
+  color: var(--m-ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+/* 44 px to touch */
+.pl-twin::after {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
 .pl-head .pl-mark {
   margin-right: -10px;
 }
@@ -569,6 +600,9 @@
 }
 .pl-view .pl-after {
   margin-top: 0;
+}
+.pl-gone {
+  margin-top: 8px;
 }
 .pl-record {
   margin: 0 2px;

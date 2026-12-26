@@ -13,6 +13,7 @@ export interface PackSource {
   token: string;
 }
 
+/** A row of index.json: a pack, or the file of number-changed questions (id = TWINS_ID). */
 export interface RemotePack {
   id: string;
   version: number;

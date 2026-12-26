@@ -1,0 +1,162 @@
+"""Finds sums that do not add up in a solution: "250 × 0.8 = 200명", "$1.2x+0.85y=6{,}020$" with x and y given.
+
+Reads as much as it can and says nothing about the rest: words and unknowns without a value end an expression. Only
+equations with a value on both sides are compared, so what is reported deserves a look; silence proves nothing."""
+import math
+import re
+from fractions import Fraction as F
+
+_FN = {'C': 'comb', 'P': 'perm', 'H': 'multi', 'Π': 'power'}
+_TOKEN = re.compile(r'(\d[\d,]*(?:\.\d+)?)|(\*\*|[-+*/()!])|(comb|perm|multi|power|sqrt)|([=≒])|(%)|(;)|(\s+)|(.)')
+_UNIT = re.compile(r'[^\W\d_]|[℃°㎡㎥Ω]')
+_LETTER = re.compile(r'(?<![\\A-Za-z])([A-Za-z])(?![A-Za-z(;])')
+
+
+def _braces(s, i):
+    """the end of the group that opens at s[i]"""
+    depth = 0
+    for j in range(i, len(s)):
+        depth += (s[j] == '{') - (s[j] == '}')
+        if depth == 0:
+            return j
+    return len(s) - 1
+
+
+def _letters(s, let, unknown):
+    def one(m):
+        if m[1] in let:
+            v = F(let[m[1]])
+            return f'({v.numerator}/{v.denominator})' if v.denominator > 1 else f'({v.numerator})'
+        return unknown(m)
+
+    return _LETTER.sub(one, s)
+
+
+def _plain(s, let):
+    """LaTeX and the signs of a text as one line of arithmetic; whatever has no value becomes ' ? '"""
+    for a, b in (('{,}', ','), ('\\left', ''), ('\\right', ''), ('\\$', ''), ('\\%', '%')):
+        s = s.replace(a, b)
+    s = re.sub(r'\\[,;:! ]|\\quad|\\qquad', ' ', s)
+
+    def maths(m):
+        t = re.sub(r'(?<=[\d}])\s*\\(?:text|mathrm)\{\s*([^{}]*)\}', r'\1', m[1])  # a unit right after its number
+        t = re.sub(r'\\(?:text|mathrm|mathbf|textbf)\{[^{}]*\}', ' ? ', t)
+        t = re.sub(r'(?:\{\})?_\{?(\d+)\}?\s*(?:\{\})?\s*([CPHΠ])\s*_\{?(\d+)\}?', lambda c: f' {_FN[c[2]]}({c[1]};{c[3]}) ', t)
+        return _letters(t, let, lambda c: ' ? ')
+
+    parts = re.split(r'(\$[^$]*\$)', s)
+    for i, t in enumerate(parts):
+        # outside $…$ a letter is a unit (g, m, L) when it touches a number, unless it has a value or is a typical name
+        parts[i] = maths(re.match(r'\$([^$]*)\$', t)) if i % 2 else _letters(t, let, lambda c: ' ? ' if c[1] in 'ABCDabcxyznk' else c[0])
+    s = ''.join(parts)
+    while m := re.search(r'\\[dt]?frac\s*\{', s):
+        a = m.end() - 1
+        b = _braces(s, a)
+        c = s.find('{', b)
+        if c < 0 or s[b + 1 : c].strip():
+            s = f'{s[: m.start()]} ? {s[m.end() :]}'
+            continue
+        d = _braces(s, c)
+        mixed = ' ? ' if re.search(r'\d\s*$', s[: m.start()]) else ''  # 2⅓ is no product
+        s = f'{s[: m.start()]}{mixed}(({s[a + 1 : b]})/({s[c + 1 : d]})){s[d + 1 :]}'
+    s = re.sub(r'\\sqrt\s*\{', ' sqrt{', s)
+    for a, b in (('\\times', '*'), ('×', '*'), ('\\div', '/'), ('÷', '/'), ('\\cdot', '*'), ('−', '-'), ('–', '-'), ('\\fallingdotseq', '≒'), ('\\approx', '≒'), ('≈', '≒')):
+        s = s.replace(a, b)
+    s = re.sub(r'\^\{', '**(', s).replace('^', '**')
+    s = s.replace('{', '(').replace('}', ')').replace('[', '(').replace(']', ')')
+    return re.sub(r'\\[a-zA-Z]+', ' ? ', s)
+
+
+def _tokens(s, let):
+    raw = []
+    for m in _TOKEN.finditer(_plain(s, let)):
+        kind = 'nof=%; x'[m.lastindex - 1]
+        text = m[0]
+        if kind == 'n' and text.endswith(','):
+            raw += [('n', text.rstrip(',')), ('x', ',')]
+        else:
+            raw.append((kind, text))
+    # words that touch a number are its unit: "40,600권", "72km/h"
+    out = []
+    i = 0
+    while i < len(raw):
+        if raw[i][0] == 'x' and out and out[-1][0] in 'n%' and _UNIT.match(raw[i][1]):
+            j = i
+            while j < len(raw) and (raw[j][0] == 'x' and _UNIT.match(raw[j][1]) or raw[j] == ('o', '/') and raw[j + 1 : j + 2] and raw[j + 1][0] == 'x' and raw[j + 1][1] != '?'):
+                j += 1
+            out.append(('u', ''.join(t for _, t in raw[i:j])))
+            i = j
+        else:
+            out.append(raw[i])
+            i += 1
+    return out
+
+
+def _value(toks, percent):
+    """the value of a list of tokens, or None"""
+    src = []
+    last = ''
+    for k, v in toks:
+        if k in 'nf' or v == '(':
+            if last in ('n', ')'):
+                src.append('*')  # 1.2x, 3(x + 2)
+            src.append(f"F('{v.replace(',', '')}')" if k == 'n' else v)
+        elif k == 'o':
+            src.append(v)
+        elif k == ';':
+            src.append(',')
+        elif k == '%':
+            if percent:
+                src.append('/F(100)')
+        elif k not in ' u':
+            return None
+        last = v if k == 'o' else k
+    s = re.sub(r"F\('(\d+)'\)!", lambda m: f'F({math.factorial(min(int(m[1]), 200))})', ''.join(src))
+    if not s or '!' in s or len(s) > 2000 or re.search(r'\*\*[^*]*\d{3}', s):
+        return None
+    f2 = lambda fn: lambda n, r: F(fn(int(n), int(r)))
+    names = {'F': F, 'comb': f2(math.comb), 'perm': f2(math.perm), 'multi': f2(lambda n, r: math.comb(n + r - 1, r)), 'power': f2(pow), 'sqrt': lambda x: F(math.sqrt(x)).limit_denominator(10**9)}
+    try:
+        v = eval(s, {'__builtins__': {}}, names)  # only numbers, + - * / ** ( ) and these functions get here
+        return F(v) if isinstance(v, (int, F)) else F(v).limit_denominator(10**9)
+    except Exception:
+        return None
+
+
+def _side(toks, right):
+    """the longest expression at the sign: the end of the left side or the start of the right side"""
+    toks = list(toks)
+    while toks and toks[0 if right else -1][0] == ' ':
+        toks.pop(0 if right else -1)
+    n = len(toks)
+    for size in range(n, 0, -1):
+        part, rest = (toks[:size], toks[size:]) if right else (toks[n - size :], toks[: n - size])
+        near = [t for t in rest if t[0] != ' ']
+        edge = (near[0] if right else near[-1]) if near else ('', '')
+        if part[0][0] in ' u%' or part[-1][0] == ' ' or (not right and part[0][1] in ('-', '+') and edge[0] in tuple('nu%x')):
+            continue
+        a = _value(part, False)
+        if a is None:
+            continue
+        cut = edge[0] == 'f' or (edge[0] == 'o' and edge[1] != (')' if right else '(')) or edge[1] in ('?', ';')
+        return None if cut else (part, {a, _value(part, True)} - {None})
+    return None
+
+
+def equations(s, let=None):
+    """[(text, holds)] for each pair of neighbours in a chain of equations. let = {'x': value of the unknown}"""
+    toks = _tokens(s, let or {})
+    marks = [i for i, t in enumerate(toks) if t[0] == '=']
+    out = []
+    for j, i in enumerate(marks):
+        a = _side(toks[(marks[j - 1] + 1 if j else 0) : i], False)
+        b = _side(toks[i + 1 : marks[j + 1] if j + 1 < len(marks) else len(toks)], True)
+        if not a or not b:
+            continue
+        digits = [len(v.partition('.')[2]) for k, v in b[0] if k == 'n']
+        rounded = len(digits) == 1 and (toks[i][1] == '≒' or digits[0])
+        slack = F(51, 100) / 10 ** digits[0] if rounded else F(1, 10**6)
+        ok = any(abs(x - y) <= slack for x in a[1] for y in b[1])
+        words = f"{''.join(v for _, v in a[0])} {toks[i][1]} {''.join(v for _, v in b[0])}"
+        out.append((re.sub(r'\s+', ' ', words), ok))
+    return out

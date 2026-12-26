@@ -25,7 +25,7 @@ UI language: Korean, polite 해요체. Code, comments, docs: English.
 
 | Path | What | Rule |
 |---|---|---|
-| `src/types`, `src/lib`, `src/state`, `src/pack`, `src/apt/{select,run,start,stats}.ts`, `src/pet/{pet,foods}.ts`, `src/components`, `src/styles/{global,question}.css`, `src/App.tsx`, `src/screens/registry.tsx` | foundation | change only with a reason, keep the tests green, and tell the lead |
+| `src/types`, `src/lib`, `src/state`, `src/pack`, `src/apt/{select,run,numbers,start,stats}.ts`, `src/pet/{pet,foods}.ts`, `src/components`, `src/styles/{global,question}.css`, `src/App.tsx`, `src/screens/registry.tsx` | foundation | change only with a reason, keep the tests green, and tell the lead |
 | `src/apt/player/*`, `screens/Run.tsx`, `screens/QuestionScreen.tsx`, `styles/player.css` (`.pl-`) | question player | A |
 | `src/apt/hub/*`, `screens/{Apt,AptArea,AptType,Notes}.tsx`, `styles/apt.css` (`.ap-`) | choosing what to solve | B |
 | `src/packui/*`, `screens/Packs.tsx`, `styles/packs.css` (`.pk-`) | getting question packs | C |
@@ -84,6 +84,33 @@ Sample questions the learner has answered, marked or noted, or that are in the o
 `useLibrary` merges all installed packs: `areas` (with `types`), `questions` (id → `LibQuestion`), `byType`.
 Exams are shown separately (GSAT and SKCT); an area belongs to one exam and has a target time per question.
 
+### Other numbers for a question that comes again
+
+Whoever solves a math question again often remembers its answer. The file of **twins** holds versions with other numbers,
+another answer and a solution that fits (how they are made: docs/TWINS.md). One file for all books, `packs/twins.json`, with
+a key of its own in `index.json`: apps up to 1.0.3 would take it for a broken pack. The sample has its own small one.
+
+- `src/pack/twins.ts`: a version is known by a number made from its words (`keyOf`), 0 = as printed. A version that was
+  corrected is another version. Questions on the same table share the key of a version, so that both show the same table.
+- `beginRun` fixes the versions of a set (`run.twins`): a question with a record gets the version whose turn it is after its
+  last one (`QState.twin`, or `past` when the book's numbers came in between). The file says whose turn it is; the builder
+  orders the versions so that two in a row have different answers. As printed are: the first time, printed mock tests,
+  everything with `settings.apt.numbers === 'book'`.
+- A set shows one table: questions on the same table get one version, the one that none of them has had for the longest time
+  (`newNumbers`), also a question that was not met before; and they change together (`swapNumbers`) while they have no answer.
+- A newer file replaces the old one, except for the versions that an answer or a report still speaks of (`numbersInUse`,
+  `InstalledTwins.kept`): they are shown (`gone`) and marked, but never asked again.
+- `asked(run, qid, lib)` (`src/apt/numbers.ts`) gives the question as the set asks it. Showing, marking and counting go
+  through it. A version that is not on the phone (the learner deleted the file) is treated like a missing pack: an answer is
+  never held against other numbers than those the learner saw.
+- `SCHEMA_VERSION` 2 stands for these fields: an app that does not know them would hold such an answer against the book's
+  numbers, so it has to refuse the backup.
+- A chart is a picture in the book. With other numbers the app draws it: block `chart` (`src/types/question.ts`),
+  `src/components/Chart.tsx`, geometry in `src/lib/chart.ts`.
+- Player: 숫자 바꿈 beside the source opens a sheet that says why; there and in 더 보기 the learner changes between the numbers
+  of the book and others, as long as the question is not marked (which takes the choice back). Question view, 오답 노트
+  and reports show the version of the last answer.
+
 ## 5. Screens
 
 ### 오늘 `#/`
@@ -103,8 +130,8 @@ counts the first answers, too (`firstSec`): with the solution known, an answer t
 
 **Type page `#/apt/:typeId`**: what is asked, real time per question, own accuracy and average time. Sub-type chips
 (several can be on). One big button "10문제 풀기", beside it the options in words ("추천 순서 · 바로 해설 · 목표 시간")
-that open a sheet: number 5/10/20, order, solutions now / at the end, timer, which books, all / not yet seen / wrong
-ones. Options are kept in `settings.apt`; books and status only for this visit. Below: all questions as a list
+that open a sheet: number 5/10/20, order, solutions now / at the end, timer, other numbers for math questions that come
+again (숫자 바꿔서 / 책 그대로), which books, all / not yet seen / wrong ones. Options are kept in `settings.apt`; books and status only for this visit. Below: all questions as a list
 (book, section, number, state), 30 at a time → question view.
 
 **Area page `#/apt/area/:areaId`**: format of the real test, statistics per type, mixed sets, and the printed mock
@@ -129,7 +156,7 @@ answer → right answer, when it comes back. "오늘 복습 8문제 풀기".
 - Closing keeps the set for later; "여기까지 채점" hands it in.
 
 **Question view `#/q/:qid`**: one question outside a set: answer hidden until asked for (`?show=1` shows it), own record,
-메모, bookmark, report, 다시 풀기.
+메모, bookmark, report, 다시 풀기. With the numbers it was last solved with, or those of `?n=`; a switch leads to the printed one.
 
 ### 역검 `#/games` — see section 6
 

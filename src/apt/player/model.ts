@@ -113,11 +113,12 @@ export function against(sec: number, target: number): string {
   return d < 0 ? `목표보다 ${koDuration(-d)} 빨라요` : `목표보다 ${koDuration(d)} 더 걸렸어요`;
 }
 
-/** When a question returns in 오답 복습; '' = it does not. */
-export function backText(q: Pick<QState, 'due'> | undefined, today: DayKey): string {
+/** When a question returns in 오답 복습, and whether with other numbers; '' = it does not return. */
+export function backText(q: Pick<QState, 'due'> | undefined, today: DayKey, changed = false): string {
   if (!q?.due) return '';
   const d = diffDays(today, q.due);
-  return d <= 0 ? '오늘 복습에 나와요' : d === 1 ? '내일 복습에 다시 나와요' : `${d}일 뒤 복습에 다시 나와요`;
+  const how = changed ? '숫자를 바꿔서 ' : '';
+  return d <= 0 ? `오늘 복습에 ${how}나와요` : `${d === 1 ? '내일' : `${d}일 뒤`} 복습에 ${how}다시 나와요`;
 }
 
 /** Earlier results of a printed mock test, newest first; `current` = this set's own result is the last one. */

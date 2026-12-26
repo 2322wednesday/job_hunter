@@ -12,7 +12,7 @@ import { useStore } from '../state/store';
 import { Connect } from '../packui/Connect';
 import { ExpirySheet } from '../packui/ExpirySheet';
 import { JobCard } from '../packui/JobCard';
-import { dayKo, EXPIRY_NOTICE, expiryText, updatesOf, whenKo, type Update } from '../packui/logic';
+import { dayKo, EXPIRY_NOTICE, expiryText, isTwins, updatesOf, whenKo, type Update } from '../packui/logic';
 import { checkNow, currentUpdates, disconnect, fetchPacks, importFiles, openPackUi, quietCheck, removeInstalled, usePackUi } from '../packui/store';
 
 const CONNECT = '#/packs?do=connect';
@@ -33,6 +33,7 @@ export default function Packs(_: { route: Route }) {
 
 function Overview({ failed }: { failed: boolean }) {
   const packs = useLibrary((s) => s.packs);
+  const twinFile = useLibrary((s) => s.twinFile);
   const { repo, meta, job } = usePackUi();
   const [anyway, setAnyway] = useState(false);
   useEffect(() => {
@@ -53,7 +54,7 @@ function Overview({ failed }: { failed: boolean }) {
     );
   }
 
-  const updates = updatesOf(repo ? meta.index : [], packs, meta.removed);
+  const updates = updatesOf(repo ? meta.index : [], packs, meta.removed, twinFile);
   // a finished download stays until it is closed, maybe for days: what came up since then must not hide behind it
   const open = new Set(job?.items.filter((i) => i.row && i.state !== 'done').map((i) => i.key));
   const next = !job || (!job.running && repo && !(open.size && meta.problem));
@@ -135,7 +136,7 @@ function Waiting({ updates, wanted }: { updates: Update[]; wanted: Update[] }) {
             <div className="grow">
               <div className="h3">{u.row.title}</div>
               <div className="small muted num">
-                {u.from !== undefined ? `새 버전 ${u.row.version}` : u.removed ? '지웠던 문제팩' : '새 문제팩'} · {u.row.questions}문제 · {formatBytes(u.row.bytes)}
+                {u.from !== undefined ? `새 버전 ${u.row.version}` : isTwins(u.row) ? '다시 풀 때 숫자가 바뀌어요' : u.removed ? '지웠던 문제팩' : '새 문제팩'} · {u.row.questions}문제 · {formatBytes(u.row.bytes)}
               </div>
             </div>
             <button type="button" className="icon-btn" aria-label={`${u.row.title} 받기`} onClick={() => void fetchPacks([u.row])}>
@@ -156,6 +157,7 @@ function Waiting({ updates, wanted }: { updates: Update[]; wanted: Update[] }) {
 // ---------------------------------------------------------------- on this phone
 function Installed({ packs }: { packs: InstalledPack[] }) {
   const busy = usePackUi((s) => !!s.job?.running);
+  const twins = useLibrary((s) => s.twinFile);
   const [left, setLeft] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
@@ -166,7 +168,7 @@ function Installed({ packs }: { packs: InstalledPack[] }) {
     return () => {
       alive = false;
     };
-  }, [packs]);
+  }, [packs, twins]);
   if (!packs.length) return null;
   const now = Date.now();
 
@@ -209,9 +211,22 @@ function Installed({ packs }: { packs: InstalledPack[] }) {
             </button>
           </div>
         ))}
+        {twins && (
+          <div className="li">
+            <div className="grow">
+              <div className="h3">{twins.title}</div>
+              <div className="small muted num">
+                {twins.questions}문제 · {formatBytes(twins.bytes)}
+              </div>
+              <div className="small muted num">
+                버전 {twins.version} · {whenKo(twins.installedAt, now)} 받음
+              </div>
+            </div>
+          </div>
+        )}
       </div>
       <p className="small muted num pk-foot">
-        문제팩이 쓰는 공간 {formatBytes(packs.reduce((n, p) => n + p.bytes, 0))}
+        문제팩이 쓰는 공간 {formatBytes(packs.reduce((n, p) => n + p.bytes, twins?.bytes ?? 0))}
         {left !== null && ` · 더 쓸 수 있는 공간 약 ${formatBytes(left)}`}
       </p>
     </section>

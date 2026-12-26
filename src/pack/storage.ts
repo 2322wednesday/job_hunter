@@ -1,17 +1,28 @@
 // Question packs on the phone: JSON in one IndexedDB store, pictures in another (one record per picture,
-// ArrayBuffers: iOS has lost Blobs stored in IndexedDB before). Nothing here ever leaves the device.
+// ArrayBuffers: iOS has lost Blobs stored in IndexedDB before), the file of number-changed questions in a third.
+// Nothing here ever leaves the device.
 // A new version is written next to the old one and switched on by the last write, so an import that is
 // cut off (iOS kills the app, storage full) leaves the old pack as it was.
 import { del, delMany, entries, get, keys, set, setMany } from 'idb-keyval';
 import type { Pack } from '../types/question';
 import { openStore } from '../lib/db';
 import { decodePack, PackError } from './format';
+import { decodeTwins, keepUsed, shelfOf, TWINS_ID, type TwinFile, type TwinForm } from './twins';
 
 const meta = openStore('job-hunter-packs', 'packs');
 const assets = openStore('job-hunter-assets', 'assets');
+const twins = openStore('job-hunter-twins', 'twins');
 
 export interface InstalledPack {
   pack: Pack;
+  installedAt: number;
+  bytes: number;
+}
+
+export interface InstalledTwins {
+  file: TwinFile;
+  /** versions of earlier files that answers and reports hang on */
+  kept?: Record<string, TwinForm[]>;
   installedAt: number;
   bytes: number;
 }
@@ -48,10 +59,29 @@ export async function installPack(buf: ArrayBuffer, onProgress?: (done: number, 
     // give back the space of the unfinished version (a full phone would stay full otherwise)
     const used = await get<InstalledPack>(pack.id, meta).catch(() => undefined);
     await sweep(pack.id, used ? prefix(pack.id, used.pack.version) : null).catch(() => undefined);
-    if (e instanceof PackError) throw e;
-    const quota = (e as { name?: string })?.name === 'QuotaExceededError';
-    throw new PackError(quota ? '저장 공간이 부족해요. 휴대폰 공간을 비우고 다시 시도해 주세요.' : '문제팩을 저장하지 못했어요. 앱을 다시 열고 한 번 더 시도해 주세요.');
+    throw saveError(e);
   }
+}
+
+function saveError(e: unknown): PackError {
+  if (e instanceof PackError) return e;
+  const quota = (e as { name?: string })?.name === 'QuotaExceededError';
+  return new PackError(quota ? '저장 공간이 부족해요. 휴대폰 공간을 비우고 다시 시도해 주세요.' : '문제팩을 저장하지 못했어요. 앱을 다시 열고 한 번 더 시도해 주세요.');
+}
+
+export const loadTwins = () => get<InstalledTwins>(TWINS_ID, twins);
+export const removeTwins = () => del(TWINS_ID, twins);
+
+/** Replaces the file of number-changed questions; the versions in `used` stay, whatever the new file has. Rejects with
+ *  PackError (Korean message). */
+export async function installTwins(buf: ArrayBuffer, used: Iterable<readonly [string, number]>): Promise<InstalledTwins> {
+  const file = decodeTwins(buf);
+  const kept = keepUsed(used, shelfOf(await loadTwins().catch(() => undefined)), file);
+  const row: InstalledTwins = { file, ...(Object.keys(kept).length && { kept }), installedAt: Date.now(), bytes: buf.byteLength };
+  await set(TWINS_ID, row, twins).catch((e) => {
+    throw saveError(e);
+  });
+  return row;
 }
 
 /** Deletes pictures of a pack that do not belong to the version in use. */

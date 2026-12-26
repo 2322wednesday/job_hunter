@@ -105,11 +105,12 @@ export const packRow = ({ pack, bytes }: Pick<InstalledPack, 'pack' | 'bytes'>):
 });
 
 async function packRows(): Promise<DiagRow[]> {
-  const { packs, status, questions } = useLibrary.getState();
+  const { packs, status, questions, twinFile } = useLibrary.getState();
   if (status !== 'ready') return [{ label: '문제팩', value: '읽지 못했어요', ok: false }];
   const connected = await guard('저장소 연결', async () => [{ label: '저장소 연결', value: (await loadSource()) ? '연결됨' : '연결 안 됨' }]);
   if (!packs.length) return [{ label: '문제팩', value: `맛보기만 (${num(questions.size)}문제)` }, ...connected];
-  return [...packs.map(packRow), ...connected];
+  const changed = twinFile ? [{ label: '숫자 바꾼 문제', value: `버전 ${twinFile.version} · ${num(twinFile.questions)}문제 · ${formatBytes(twinFile.bytes)}` }] : [];
+  return [...packs.map(packRow), ...changed, ...connected];
 }
 
 async function appRows(): Promise<DiagRow[]> {

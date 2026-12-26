@@ -170,9 +170,15 @@ class Parser {
       if (/\s/.test(c)) return null;
       if (/\d/.test(c)) {
         let s = c;
-        // 1,234.5 stays one number
+        // 1,234.5 stays one number, also when it is written 1{,}234.5
         for (;;) {
           const n = this.peek();
+          const [, comma, end, digit] = this.toks.slice(this.i, this.i + 4);
+          if (n?.t === 'open' && comma?.t === 'ch' && comma.v === ',' && end?.t === 'close' && digit?.t === 'ch' && /\d/.test(digit.v)) {
+            s += ',';
+            this.i += 3;
+            continue;
+          }
           if (n?.t !== 'ch') break;
           if (/\d/.test(n.v)) s += n.v;
           else if (/[.,]/.test(n.v)) {

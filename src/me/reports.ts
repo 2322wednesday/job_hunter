@@ -19,7 +19,7 @@ export function reportsText(reports: readonly QuestionReport[], lib: Lib): strin
     const have = q && lib.packs.find((p) => p.pack.id === q.pack);
     const pack = have?.pack;
     // a pack that came after the report may have repaired it already
-    const where = [r.qid, placeOf(r.qid, lib), q?.src.page && `${q.src.page}쪽`, pack && `v${pack.version}${have.installedAt > r.at ? ' (신고 뒤에 받음)' : ''}`].filter(Boolean).join(' · ');
+    const where = [r.qid, r.twin && `숫자 바꿈 ${r.twin}`, placeOf(r.qid, lib), q?.src.page && `${q.src.page}쪽`, pack && `v${pack.version}${have.installedAt > r.at ? ' (신고 뒤에 받음)' : ''}`].filter(Boolean).join(' · ');
     return `${i + 1}. ${where}\n${r.text.trim()} (${dayKey(r.at)})`;
   });
   return [`Job Hunter 문제 신고 ${reports.length}건`, ...rows].join('\n\n');

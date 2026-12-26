@@ -26,7 +26,24 @@ export type Block =
    * picture cut from the page: charts, diagrams, figure puzzles. `id` = key in Pack.assets.
    * `data` = the values printed in a chart, as a table ("표로 보기": chart labels are tiny on a phone)
    */
-  | { k: 'img'; id: string; alt: string; title?: Rich; data?: Omit<TableOf<'table'>, 'k'> };
+  | { k: 'img'; id: string; alt: string; title?: Rich; data?: Omit<TableOf<'table'>, 'k'> }
+  | ChartOf;
+
+/** A chart that the app draws: the picture of the book cannot show other numbers (docs/TWINS.md). */
+export interface ChartOf {
+  k: 'chart';
+  /** `points`: a value to the right and one upwards for every name in `x`; `stack`: parts of a bar, the first one on top */
+  kind: 'line' | 'bar' | 'pie' | 'points' | 'stack';
+  /** the bars lie */
+  flat?: boolean;
+  title?: Rich;
+  unit?: Rich;
+  note?: Rich;
+  /** names of the columns, slices or points */
+  x: string[];
+  /** values as they are printed; `line`: drawn as a line above the bars, on its own scale. Of a pie: one pie each */
+  series: { name: string; v: string[]; line?: boolean }[];
+}
 
 export interface TableOf<K> {
   k: K;

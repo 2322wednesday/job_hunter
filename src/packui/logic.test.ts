@@ -41,6 +41,12 @@ describe('updates', () => {
       ['d', undefined, true],
     ]);
   });
+  it('offers the number-changed questions by the version that is here', () => {
+    const list = [row('a'), row('twins', 2)];
+    expect(updatesOf(list, [have('a', 1)], []).map((u) => [u.row.id, u.from])).toEqual([['twins', undefined]]);
+    expect(updatesOf(list, [have('a', 1)], [], { version: 1 }).map((u) => [u.row.id, u.from])).toEqual([['twins', 1]]);
+    expect(updatesOf(list, [have('a', 1)], [], { version: 2 })).toEqual([]);
+  });
   it('does not offer an older version', () => expect(updatesOf([row('a', 1)], [have('a', 3)], [])).toEqual([]));
 });
 
@@ -80,6 +86,12 @@ describe('the one line', () => {
     expect(noticeOf({ ...base, sample: true, updates: waiting })?.kind).toBe('update');
     expect(noticeOf({ ...base, sample: true, updates: waiting, meta })?.kind).toBe('sample');
     expect(noticeOf({ ...base, updates: waiting, meta, now: now + 2 })?.kind).toBe('update');
+  });
+  it('calls the number-changed questions by their name when nothing else waits', () => {
+    const only = updatesOf([row('twins')], [], []);
+    expect(noticeOf({ ...base, updates: only })?.text).toBe('숫자를 바꾼 문제를 받을 수 있어요');
+    expect(noticeOf({ ...base, updates: updatesOf([row('twins', 2)], [], [], { version: 1 }) })?.text).toBe('숫자를 바꾼 문제를 새로 받을 수 있어요');
+    expect(noticeOf({ ...base, updates: [...waiting, ...only] })?.text).toMatch(/문제팩 2개/);
   });
   it('knows nothing of updates without a connection', () => expect(noticeOf({ ...base, connected: false, updates: waiting })).toBeNull());
 });

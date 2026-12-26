@@ -33,6 +33,7 @@ describe('pieces', () => {
   it('keeps signs, numbers and units together', () => {
     expect(cut('−3 × −5 + (−2)')).toEqual(['− 3', '× − 5', '+ ( − 2)']);
     expect(cut('2,400\\text{만}(1.07)^{12}')).toEqual(['2,400만(1.07)^12']);
+    expect(cut('a = −4{,}800 + 1{,}234{,}567.5')).toEqual(['a', '= − 4,800', '+ 1,234,567.5']);
     expect(cut('x')).toEqual(['x']);
   });
 });

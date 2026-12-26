@@ -6,6 +6,7 @@ import type { QState, SetSpec } from '../types/state';
 import { Icon } from '../components/Icon';
 import { Chips, EmptyState, Seg, TopBar } from '../components/ui';
 import { useLibrary, type LibQuestion } from '../pack/library';
+import { withNumbers } from '../pack/twins';
 import { useStore } from '../state/store';
 import { pool } from '../apt/select';
 import { startRun } from '../apt/start';
@@ -143,14 +144,17 @@ function PlainList({ list, shown, memo }: { list: LibQuestion[]; shown: number; 
   );
 }
 
-const NoteRow = memo(function NoteRow({ x, r, note }: { x: LibQuestion; r?: QState; note?: string }) {
+const NoteRow = memo(function NoteRow({ x: printed, r, note }: { x: LibQuestion; r?: QState; note?: string }) {
+  // with the numbers it was last solved with: the pick belongs to them
+  const x = withNumbers(printed, useLibrary((s) => s.twins), r?.twin);
   return (
-    <a className="li ap-note" href={link('/q', x.id)}>
+    <a className="li ap-note" href={link('/q', printed.id)}>
       <span className="grow">
         <span className="tiny muted ap-block">
-          {x.area.exam} {x.area.name} · {x.typeInfo.name}
+          {printed.area.exam} {printed.area.name} · {printed.typeInfo.name}
+          {x?.twin && ' · 숫자 바꿈'}
         </span>
-        <span className="ap-stem">{gist(x)}</span>
+        <span className="ap-stem">{gist(x ?? printed)}</span>
         {note !== undefined ? <span className="small ap-memo">{note}</span> : <Answer x={x} r={r} />}
       </span>
       <span className="chev">
@@ -160,8 +164,9 @@ const NoteRow = memo(function NoteRow({ x, r, note }: { x: LibQuestion; r?: QSta
   );
 });
 
-/** My answer and the right one; nothing about a question that was not answered yet. */
-function Answer({ x, r }: { x: LibQuestion; r?: QState }) {
+/** My answer and the right one; nothing about a question that was not answered yet. `x` = undefined: its numbers are
+ *  not on this phone any more. */
+function Answer({ x, r }: { x?: LibQuestion; r?: QState }) {
   if (!r) return <span className="small muted ap-block ap-meta">아직 안 풀었어요</span>;
   if (r.last)
     return (
@@ -169,6 +174,7 @@ function Answer({ x, r }: { x: LibQuestion; r?: QState }) {
         맞음{r.box !== undefined && <span className="muted"> · {stepsLeft(r)}번 더 맞히면 끝나요</span>}
       </span>
     );
+  if (!x) return <span className="small ap-block ap-meta ap-wrong">틀림</span>;
   return (
     <span className="small ap-block ap-meta num">
       <span className="ap-wrong">{r.pick ? `내 답 ${r.pick}번` : '모르겠어요'}</span>

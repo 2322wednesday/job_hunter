@@ -21,7 +21,8 @@ try {
 }
 files = files.filter((f) => existsSync(path.join(root, f))); // deleted, but not yet for git
 const size = (f) => statSync(path.join(root, f)).size;
-const read = (f) => readFileSync(path.join(root, f), 'utf8');
+/** a text of the repository; \uXXXX in it is read like the letter */
+const read = (f) => readFileSync(path.join(root, f), 'utf8').replace(/\\u([\da-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
 
 // Only kinds of files that are known to be harmless; whatever is new has to be allowed here first.
 const TEXT = /\.(tsx?|mjs|js|json|md|html|css|py|ya?ml)$|^\.gitignore$|^LICENSE$/;
@@ -38,9 +39,12 @@ for (const f of files) {
 }
 const texts = files.filter((f) => TEXT.test(f) && f !== LOCK);
 
-// Question data: the only pack in the repository is the small set written for this app.
+// Question data: the only pack in the repository is the small set written for this app, with its number-changed versions.
+// (book-unit-no is what the documents call the id of a question.)
+const SAMPLES = ['src/content/sample.json', 'src/content/sample.twins.json'];
 for (const f of texts) {
-  if (f.endsWith('.json') && f !== 'src/content/sample.json' && /jobhunter\.pack\.v1|"(stem|solScan)"\s*:/.test(read(f))) problems.push(`${f}: looks like questions of a pack`);
+  if (f.endsWith('.json') && !SAMPLES.includes(f) && /jobhunter\.(pack|twins)\.v|\\?"(stem|solScan)\\?"\s*:/.test(read(f))) problems.push(`${f}: looks like questions of a pack`);
+  if (f.endsWith('.py')) for (const [, call] of read(f).matchAll(/(?:\btwin|\bskip)\(([^)]*)/g)) for (const [, id] of call.matchAll(/["']([a-z]\w*-[\w-]+)["']/g)) if (!/^(sample|book)-/.test(id)) problems.push(`${f}: changes the numbers of the book question ${id}; such files belong into pack-data/twins`);
 }
 
 // Secrets and private details in any text.
@@ -62,8 +66,10 @@ if (sample.id !== 'sample' || Object.keys(sample.assets).length) problems.push('
 if (sample.questions.length > 60) problems.push('src/content/sample.json: too many questions for a sample');
 for (const q of sample.questions) if (!q.id.startsWith('sample-') || q.src.section !== '맛보기') problems.push(`src/content/sample.json: ${q.id} is not marked as a sample question`);
 
-// Text of the books: on the machine that has the extracted questions, no public file may repeat a passage of them.
-// (CI does not have them; run this before every push.)
+for (const id of Object.keys(JSON.parse(read('src/content/sample.twins.json')).questions)) if (!sample.questions.some((q) => q.id === id)) problems.push(`src/content/sample.twins.json: ${id} is no sample question`);
+
+// Text of the books: on the machine that has the extracted questions, no public file may repeat a passage of them, nor the
+// numbers of a table, a chart or a calculation. (CI does not have them; run this before every push.)
 let compared = 0;
 const books = path.join(root, 'pack-data/books');
 if (existsSync(books)) {
@@ -78,8 +84,26 @@ if (existsSync(books)) {
     }
   }
   const hits = new Map();
+  const RUN = 5; // numbers in a row, with 12 digits together; not 2019, 2020, 2021 …, and not 10, 20, 30 …
+  const runs = (texts) => {
+    const n = texts.flatMap((t) => (t.match(/\d[\d,{}]*(?:\.\d+)?/g) ?? []).map((x) => x.replace(/[,{}]/g, ''))).filter((x) => !/^(19|20)\d\d$/.test(x));
+    const out = [];
+    for (let i = 0; i + RUN <= n.length; i++) {
+      const w = n.slice(i, i + RUN);
+      const steps = new Set(w.slice(1).map((x, k) => (x - w[k]).toFixed(6)));
+      if (steps.size > 1 && new Set(w).size >= RUN - 1 && w.join('').length >= 12) out.push(w.join(' '));
+    }
+    return out;
+  };
+  const numbers = new Map(); // run of numbers of a public file → file
+  for (const f of texts) for (const r of runs([read(f)])) numbers.set(r, f);
+  const count = (list, id) => {
+    for (const r of runs(list)) if (numbers.has(r)) hits.set(`${numbers.get(r)} ← ${id}`, r);
+  };
+  const cell = (c) => (typeof c === 'string' ? c : (c?.t ?? ''));
   const look = (v, id) => {
     if (typeof v === 'string') {
+      count([v], id);
       const t = squeeze(v.replace(/\n/g, ' '));
       for (let i = 0; i + N <= t.length; i++) {
         const piece = t.slice(i, i + N);
@@ -87,7 +111,14 @@ if (existsSync(books)) {
         if (f && /[가-힣]{4}/.test(piece)) hits.set(`${f} ← ${id}`, piece);
       }
     } else if (Array.isArray(v)) v.forEach((x) => look(x, id));
-    else if (v && typeof v === 'object') Object.values(v).forEach((x) => look(x, id));
+    else if (v && typeof v === 'object') {
+      if (Array.isArray(v.rows)) {
+        const rows = v.rows.filter(Array.isArray).map((r) => r.map(cell));
+        count(rows.flat(), id);
+        for (let c = 0; c < Math.max(...rows.map((r) => r.length)); c++) count(rows.map((r) => r[c] ?? ''), id);
+      }
+      Object.values(v).forEach((x) => look(x, id));
+    }
   };
   const stems = new Map(); // piece of a question sentence → the questions that have it
   for (const b of readdirSync(books)) {
@@ -114,7 +145,7 @@ if (existsSync(books)) {
   }
   // a sentence that several questions share is standard wording ("다음 중 … 옳지 않은 것을 고르시오")
   for (const [piece, ids] of stems) if (ids.size === 1 && /[가-힣]{4}/.test(piece)) hits.set(`${where.get(piece)} ← ${[...ids][0]}`, piece);
-  for (const [at, piece] of hits) problems.push(`${at}: repeats text of a book (“${piece}”)`);
+  for (const [at, piece] of hits) problems.push(`${at}: repeats a book (“${piece}”)`);
 }
 
 if (problems.length) {

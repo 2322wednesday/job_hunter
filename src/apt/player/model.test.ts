@@ -12,7 +12,7 @@ const run = (p: Partial<AptRun> = {}): AptRun => ({
   qids: ['tt-a-01', 'tt-a-02', 'gone-01', 'tt-b-01', 'tt-c-01'],
   i: 0,
   answers: {},
-  prefs: { count: 5, order: 'smart', feedback: 'now', timer: 'pace' },
+  prefs: { count: 5, order: 'smart', feedback: 'now', timer: 'pace', numbers: 'new' },
   limit: 300,
   used: 0,
   startedAt: 1000,
@@ -79,6 +79,8 @@ describe('texts', () => {
   it('when it comes back', () => {
     expect(backText({ due: '2026-03-02' }, '2026-03-01')).toBe('내일 복습에 다시 나와요');
     expect(backText({ due: '2026-03-08' }, '2026-03-01')).toBe('7일 뒤 복습에 다시 나와요');
+    expect(backText({ due: '2026-03-02' }, '2026-03-01', true)).toBe('내일 복습에 숫자를 바꿔서 다시 나와요');
+    expect(backText({ due: '2026-02-08' }, '2026-03-01', true)).toBe('오늘 복습에 숫자를 바꿔서 나와요');
     expect(backText({ due: '2026-02-08' }, '2026-03-01')).toBe('오늘 복습에 나와요');
     expect(backText({}, '2026-03-01')).toBe('');
   });

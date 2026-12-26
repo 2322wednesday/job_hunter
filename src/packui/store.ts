@@ -4,13 +4,14 @@
 import { get as dbGet, set as dbSet } from 'idb-keyval';
 import { create } from 'zustand';
 import { smallStore } from '../lib/db';
-import { decodePack, isPackStart, MAGIC, PackError } from '../pack/format';
+import { decodePack, isPackStart, PackError } from '../pack/format';
 import { useLibrary } from '../pack/library';
 import { downloadPack, forgetSource, loadSource, saveSource, type RemotePack } from '../pack/remote';
+import { decodeTwins, isTwinStart, TWINS_ID } from '../pack/twins';
 import { dayKey } from '../lib/dates';
 import { formatBytes } from '../lib/platform';
 import { GithubError, readIndex } from './github';
-import { DAY, EMPTY_META, firstExpiry, HIDE_DAYS, updatesOf, type NoticeKind, type PackMeta, type Update } from './logic';
+import { DAY, EMPTY_META, firstExpiry, HIDE_DAYS, metaOf, READS, updatesOf, type NoticeKind, type PackMeta, type Update } from './logic';
 import { keepAwake } from '../lib/wakelock';
 
 const META_KEY = 'job-hunter:packs-ui:v1';
@@ -32,6 +33,8 @@ export interface JobItem {
   error?: string;
   /** what to fetch again after an error; absent for files */
   row?: RemotePack;
+  /** what a file turned out to be */
+  id?: string;
 }
 export interface Job {
   items: JobItem[];
@@ -69,7 +72,7 @@ let starting: Promise<void> | null = null;
 export function openPackUi(): Promise<void> {
   starting ??= (async () => {
     const [src, saved] = await Promise.all([source().catch(() => null), state().ready ? undefined : dbGet<Partial<PackMeta>>(META_KEY, smallStore).catch(() => undefined)]);
-    patch((s) => ({ ready: true, repo: src === null ? s.repo : (src?.repo ?? null), meta: s.ready ? s.meta : { ...EMPTY_META, ...saved } }));
+    patch((s) => ({ ready: true, repo: src === null ? s.repo : (src?.repo ?? null), meta: s.ready ? s.meta : metaOf(saved) }));
   })().finally(() => (starting = null));
   return starting;
 }
@@ -77,7 +80,10 @@ export function openPackUi(): Promise<void> {
 /** counts connections: an answer that belongs to an earlier one is dropped */
 let epoch = 0;
 
-export const currentUpdates = (): Update[] => (state().repo ? updatesOf(state().meta.index, useLibrary.getState().packs, state().meta.removed) : []);
+export function currentUpdates(): Update[] {
+  const { packs, twinFile } = useLibrary.getState();
+  return state().repo ? updatesOf(state().meta.index, packs, state().meta.removed, twinFile) : [];
+}
 
 // ---------------------------------------------------------------- connection
 /** GitHub's form is being opened from our link: the end of the new token can be worked out from it. */
@@ -100,6 +106,7 @@ export async function connect(repo: string, token: string, signal: AbortSignal):
     index: got.packs,
     checkedAt: now,
     triedDay: dayKey(now),
+    reads: READS,
     problem: undefined,
     expires: firstExpiry(got.expires, linkAt, dayKey(now), now),
     linkAt: undefined,
@@ -130,7 +137,7 @@ async function look(): Promise<void> {
     const got = await readIndex(src);
     if (mine !== epoch) return;
     const now = Date.now();
-    setMeta({ index: got.packs, checkedAt: now, triedDay: dayKey(now), problem: undefined, ...(got.expires && { expires: { day: got.expires, sure: true } }) });
+    setMeta({ index: got.packs, checkedAt: now, triedDay: dayKey(now), reads: READS, problem: undefined, ...(got.expires && { expires: { day: got.expires, sure: true } }) });
   } catch (e) {
     if (mine !== epoch) return;
     if (e instanceof GithubError && e.kind !== 'offline') {
@@ -208,9 +215,9 @@ async function runJob(items: JobItem[], fetchItem: Fetch): Promise<boolean> {
         const buf = await fetchItem(items[i], i, signal);
         if (signal.aborted) throw aborted();
         setItem(i, { state: 'save', done: buf.byteLength, bytes: buf.byteLength });
-        const { pack } = await useLibrary.getState().install(buf);
-        setItem(i, { state: 'done', title: pack.title });
-        if (state().meta.removed.includes(pack.id)) setMeta({ removed: state().meta.removed.filter((x) => x !== pack.id) });
+        const { id, title } = await useLibrary.getState().install(buf);
+        setItem(i, { state: 'done', title });
+        if (state().meta.removed.includes(id)) setMeta({ removed: state().meta.removed.filter((x) => x !== id) });
       } catch (e) {
         if (signal.aborted && !(e instanceof PackError)) {
           setItem(i, { state: 'stopped', done: 0 });
@@ -287,10 +294,13 @@ async function room(row: RemotePack): Promise<void> {
   if (left < row.bytes) throw new PackError(`저장 공간이 부족해요. ${formatBytes(row.bytes)}가 필요한데 ${formatBytes(Math.max(0, left))}만 남았어요. 휴대폰 공간을 비우고 다시 시도해 주세요.`);
 }
 
+/** What a file says it is: a pack, or the number-changed questions. */
+const headOf = (buf: ArrayBuffer): { id: string; title: string; version: number } => (isTwinStart(new Uint8Array(buf)) ? decodeTwins(buf) : decodePack(buf).pack);
+
 /** A file that is not what the list promises would be offered again for ever, or replace another book. */
 function promised(buf: ArrayBuffer, row: RemotePack): ArrayBuffer {
-  const { pack } = decodePack(buf);
-  if (pack.id !== row.id || pack.version !== row.version) throw new PackError('저장소의 목록과 문제팩 파일이 서로 달라요. 컴퓨터에서 문제팩을 다시 만들어 올려 주세요.');
+  const { id, version } = headOf(buf);
+  if (id !== row.id || version !== row.version) throw new PackError('저장소의 목록과 문제팩 파일이 서로 달라요. 컴퓨터에서 문제팩을 다시 만들어 올려 주세요.');
   return buf;
 }
 
@@ -331,15 +341,17 @@ export function importFiles(files: File[], older: (title: string, have: number, 
       let buf: ArrayBuffer | null = null;
       try {
         // the picker offers everything: a long video must not be read into memory to find out that it is none of ours
-        const start = new Uint8Array(await files[i].slice(0, MAGIC.length).arrayBuffer());
-        if (isPackStart(start)) buf = await files[i].arrayBuffer();
+        const start = new Uint8Array(await files[i].slice(0, 100).arrayBuffer());
+        if (isPackStart(start) || isTwinStart(start)) buf = await files[i].arrayBuffer();
       } catch {
         throw new PackError('파일을 읽지 못했어요. iCloud에 있는 파일이면 파일 앱에서 먼저 내려받아 주세요.');
       }
       if (!buf) throw new PackError('Job Hunter 문제팩 파일(.jhpack)이 아니에요.');
-      const { pack } = decodePack(buf);
-      const have = useLibrary.getState().packs.find((p) => p.pack.id === pack.id)?.pack.version ?? 0;
-      if (have > pack.version && !(await older(pack.title, have, pack.version))) throw new PackError('더 새로운 버전이 이미 있어서 넣지 않았어요.');
+      const { id, title, version } = headOf(buf);
+      setItem(i, { id });
+      const { packs, twinFile } = useLibrary.getState();
+      const have = (id === TWINS_ID ? twinFile?.version : packs.find((p) => p.pack.id === id)?.pack.version) ?? 0;
+      if (have > version && !(await older(title, have, version))) throw new PackError('더 새로운 버전이 이미 있어서 넣지 않았어요.');
       return buf;
     },
   );

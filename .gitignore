@@ -13,3 +13,6 @@ dev-dist
 .claude/*.local.json
 .staging
 test-results
+
+# Python
+__pycache__/

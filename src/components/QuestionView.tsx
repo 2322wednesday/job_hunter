@@ -1,5 +1,5 @@
 // One question as the learner sees it: question sentence, shared passage, body, choices.
-import { memo, useState } from 'react';
+import { memo, useState, type CSSProperties } from 'react';
 import type { AssetInfo, Choice } from '../types/question';
 import { useLibrary, type LibQuestion } from '../pack/library';
 import { richPlain } from '../lib/rich';
@@ -11,6 +11,10 @@ export const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
 
 /** Rough width of a text in digits (Hangul counts double). */
 const width = (s: string) => [...s].reduce((n, c) => n + (c > '\u10ff' ? 2 : /[MWmw%]/.test(c) ? 1.5 : 1), 0);
+
+/** Width of the longest choice in em, rather too much than too little: three columns only where it fits in one line. */
+const longest = (choices: Choice[]): number =>
+  Math.max(...choices.map((c) => ('t' in c ? [...richPlain(c.t)].reduce((n, x) => n + (x > '\u10ff' || /[MWmw%]/.test(x) ? 0.92 : /[.,: ]/.test(x) ? 0.3 : 0.62), 0) : 0)));
 
 /** Short answers and small figures sit in 2-3 columns like in print, so a table above them stays in view. */
 export function choiceColumns(choices: Choice[], assets: Record<string, AssetInfo> = {}): 1 | 2 | 3 {
@@ -63,7 +67,7 @@ export function Choices({ q, pick, onPick, struck = [], onStrike, reveal }: Choi
   const pics = q.choices.flatMap((c, i) => ('img' in c ? [{ id: c.img, alt: c.alt, label: CIRCLED[i], caption: c.alt.includes('그래프') ? c.alt : undefined }] : []));
   return (
     <PackId.Provider value={q.pack}>
-      <div className={`choices c${cols}`} role={onStrike ? 'group' : 'radiogroup'} aria-label={onStrike ? '지울 선택지' : '선택지'}>
+      <div className={`choices c${cols}`} style={cols === 3 ? ({ '--w': longest(q.choices).toFixed(2) } as CSSProperties) : undefined} role={onStrike ? 'group' : 'radiogroup'} aria-label={onStrike ? '지울 선택지' : '선택지'}>
         {q.choices.map((c, i) => {
           const n = i + 1;
           const right = reveal && n === q.answer;

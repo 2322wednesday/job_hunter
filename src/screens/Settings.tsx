@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { AptPrefs, Settings as SettingsState } from '../types/state';
 import { useScrollBack } from '../apt/hub/visit';
-import { FEEDBACK_WORDS, ORDER_HINT, ORDER_WORDS, TIMER_HINT, TIMER_WORDS } from '../apt/hub/words';
+import { FEEDBACK_WORDS, NUMBERS_HINT, NUMBERS_WORDS, ORDER_HINT, ORDER_WORDS, TIMER_HINT, TIMER_WORDS } from '../apt/hub/words';
 import { Seg, TopBar } from '../components/ui';
 import { appVersion } from '../lib/platform';
 import { hashQuery, type Route } from '../lib/router';
@@ -34,10 +34,12 @@ const COUNT: Opt<AptPrefs['count']> = [
 ];
 const ORDER: Opt<AptPrefs['order']> = (['smart', 'random', 'book'] as const).map((value) => ({ value, label: ORDER_WORDS[value] }));
 const FEEDBACK: Opt<AptPrefs['feedback']> = (['now', 'end'] as const).map((value) => ({ value, label: FEEDBACK_WORDS[value] }));
+const NUMBERS: Opt<AptPrefs['numbers']> = (['new', 'book'] as const).map((value) => ({ value, label: NUMBERS_WORDS[value] }));
 const TIMER: Opt<AptPrefs['timer']> = (['pace', 'exam', 'off'] as const).map((value) => ({ value, label: TIMER_WORDS[value] }));
 
 function AptGroup() {
   const apt = useStore((s) => s.settings.apt);
+  const changeable = useLibrary((s) => s.twinTypes.size > 0);
   const set = (patch: Partial<AptPrefs>) => useStore.getState().setSettings({ apt: { ...useStore.getState().settings.apt, ...patch } });
   return (
     <Group title="문제 세트">
@@ -53,6 +55,11 @@ function AptGroup() {
       <Block title="시간" desc={TIMER_HINT[apt.timer]}>
         <Seg label="시간" value={apt.timer} options={TIMER} onChange={(timer) => set({ timer })} />
       </Block>
+      {changeable && (
+        <Block title="다시 푸는 수리 문제" desc={NUMBERS_HINT[apt.numbers]}>
+          <Seg label="다시 푸는 수리 문제" value={apt.numbers} options={NUMBERS} onChange={(numbers) => set({ numbers })} />
+        </Block>
+      )}
     </Group>
   );
 }

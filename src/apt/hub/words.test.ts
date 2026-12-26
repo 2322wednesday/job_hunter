@@ -5,7 +5,7 @@ import type { TypeStat } from '../stats';
 import { accuracyWords, backWords, examWords, fixedWords, gist, knownWords, optionWords, packsOf, paceWords, rowState, rowWords, runWords, specOf, stepsLeft, tileWords, whyWords } from './words';
 
 const T = '2026-03-10';
-const prefs: AptPrefs = { count: 10, order: 'smart', feedback: 'now', timer: 'pace' };
+const prefs: AptPrefs = { count: 10, order: 'smart', feedback: 'now', timer: 'pace', numbers: 'new' };
 const stat = (p: Partial<TypeStat>): TypeStat => ({ total: 20, seen: 0, ok: 0, fixed: 0, again: 0, missed: 0, wrong: 0, due: 0, sec: null, at: 0, today: 0, ...p });
 const rec = (p: Partial<QState> = {}): QState => ({ n: 1, ok: 1, last: 1, at: 1, sec: 75, pick: 2, ...p });
 

@@ -95,6 +95,7 @@ describe('texts to copy', () => {
     const lib = fakeLib(many(1));
     lib.packs[0].installedAt = T + 1;
     expect(reportsText([{ qid: 'tt-a-01', text: '오타', at: T }], lib)).toContain('v1 (신고 뒤에 받음)');
+    expect(reportsText([{ qid: 'tt-a-01', twin: 77, text: '오타', at: T }], lib)).toContain('1. tt-a-01 · 숫자 바꿈 77 · 시험용');
   });
   it('turns a failing or silent probe into a row', async () => {
     expect(await guard('저장', () => Promise.reject(new Error('막힘')))).toEqual([{ label: '저장', value: '확인하지 못했어요 (막힘)', ok: false }]);

@@ -1,11 +1,15 @@
 import 'fake-indexeddb/auto';
-import { get as dbGet } from 'idb-keyval';
+import { get as dbGet, set as dbSet } from 'idb-keyval';
+import { smallStore } from '../lib/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakePack, many } from '../test/fixtures';
 import { encodePack } from '../pack/format';
 import { useLibrary } from '../pack/library';
+import { record } from '../lib/review';
 import { loadSource, type RemotePack } from '../pack/remote';
-import { listPacks, removePack } from '../pack/storage';
+import { listPacks, loadTwins, removePack, removeTwins } from '../pack/storage';
+import { packTwins, TWINS_ID, twinKeys, withNumbers, type TwinFile } from '../pack/twins';
+import { initialState, useStore } from '../state/store';
 import { EMPTY_META } from './logic';
 import { cancelJob, checkNow, closeJob, connect, currentUpdates, disconnect, fetchPacks, importFiles, openPackUi, quietCheck, removeInstalled, usePackUi } from './store';
 
@@ -15,6 +19,11 @@ const row = (id: string, version = 1): RemotePack => ({ id, version, title: `책
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers });
 const index = (rows: RemotePack[], headers = {}) => json({ format: 'jobhunter.index.v1', packs: rows }, 200, headers);
 
+const form = packTwins([{ key: 5, answer: 1, text: { stem: '숫자 5', choices: ['1', '2'], sol: [] } }]);
+const twins = (version = 1): TwinFile => ({ format: 'jobhunter.twins.v1', id: TWINS_ID, version, title: '숫자 바꾼 문제', questions: { 'a-01': form } });
+const twinBytes = (version = 1) => new TextEncoder().encode(JSON.stringify(twins(version)));
+const twinRow = (version = 1): RemotePack => ({ id: TWINS_ID, version, title: '숫자 바꾼 문제', file: 'packs/twins.json', bytes: twinBytes(version).length, sha256: '', questions: 1 });
+
 let answer: (path: string, signal: AbortSignal) => Response | Promise<Response>;
 const calls: string[] = [];
 const job = () => usePackUi.getState().job!;
@@ -23,6 +32,7 @@ const go = () => connect('me/data', TOKEN, new AbortController().signal);
 
 beforeEach(async () => {
   for (const p of await listPacks()) await removePack(p.pack.id);
+  await removeTwins();
   await useLibrary.getState().load();
   await openPackUi();
   await disconnect();
@@ -134,6 +144,26 @@ describe('updates', () => {
     expect(usePackUi.getState().meta.problem).toBeUndefined();
   });
 
+  it('reads a list again on the same day when an older app has read it', async () => {
+    const KEY = 'job-hunter:packs-ui:v1';
+    answer = () => index([row('a')]);
+    await go();
+    const { reads, ...older } = usePackUi.getState().meta;
+    expect(await dbGet(KEY, smallStore)).toMatchObject({ reads, triedDay: older.triedDay });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 1000 });
+    const restart = async () => {
+      vi.setSystemTime(Date.now() + 11 * 60_000);
+      usePackUi.setState({ ready: false, meta: EMPTY_META });
+      calls.length = 0;
+      await quietCheck();
+      return calls.length;
+    };
+    await dbSet(KEY, older, smallStore);
+    expect(await restart()).toBe(1);
+    expect(usePackUi.getState().meta.index).toHaveLength(1);
+    expect(await restart()).toBe(0);
+  });
+
   it('does not call a tunnel a token problem', async () => {
     answer = () => index([]);
     await go();
@@ -160,6 +190,80 @@ describe('updates', () => {
     expect(currentUpdates()).toMatchObject([{ removed: true }]);
     await fetchPacks([row('a')]);
     expect(usePackUi.getState().meta.removed).toEqual([]);
+  });
+});
+
+describe('the file of number-changed questions', () => {
+  const both = (v = 1) => json({ format: 'jobhunter.index.v1', packs: [row('a')], twins: [twinRow(v), { ...twinRow(v), id: 'other' }] });
+
+  it('is offered beside the packs, kept, and renewed like them', async () => {
+    let v = 1;
+    answer = (p) => (p.endsWith('index.json') ? both(v) : new Response(p.endsWith('twins.json') ? twinBytes(v) : file('a')));
+    await go();
+    expect(currentUpdates().map((u) => u.row.id)).toEqual(['a', TWINS_ID]);
+    await fetchPacks(currentUpdates().map((u) => u.row));
+    expect(job().items.map((i) => [i.state, i.title])).toEqual([
+      ['done', '책 a'],
+      ['done', '숫자 바꾼 문제'],
+    ]);
+    expect(currentUpdates()).toEqual([]);
+    expect(useLibrary.getState().twinFile).toMatchObject({ version: 1, questions: 1 });
+    expect(useLibrary.getState().twins.get('a-01')).toEqual(form);
+    expect(useLibrary.getState().packs).toHaveLength(1);
+    v = 2;
+    await checkNow();
+    expect(currentUpdates()).toMatchObject([{ from: 1, row: { id: TWINS_ID, version: 2 } }]);
+    await fetchPacks(currentUpdates().map((u) => u.row));
+    expect((await loadTwins())?.file.version).toBe(2);
+  });
+
+  it('is refused when it is broken or not the one of the list; the packs stay as they are', async () => {
+    let body: Uint8Array | string = twinBytes(3);
+    answer = (p) => (p.endsWith('index.json') ? both() : new Response(p.endsWith('twins.json') ? (body as BodyInit) : file('a')));
+    await go();
+    await fetchPacks([row('a'), twinRow()]);
+    expect(states()).toEqual(['done', 'error']);
+    expect(job().items[1].error).toMatch(/서로 달라요/);
+    body = new TextDecoder().decode(twinBytes()).slice(0, -3);
+    await fetchPacks([twinRow()]);
+    expect(job().items[0].error).toMatch(/깨졌/);
+    expect(await loadTwins()).toBeUndefined();
+    expect(useLibrary.getState()).toMatchObject({ status: 'ready', packs: [{ pack: { id: 'a' } }] });
+  });
+
+  it('keeps the numbers that an answer was given to when a new file has others', async () => {
+    const other = packTwins([{ key: 6, answer: 2, text: { stem: '숫자 6', choices: ['1', '2'], sol: [] } }]);
+    const next = (version: number) => new File([JSON.stringify({ ...twins(version), questions: { 'a-01': other } })], 'twins.json');
+    const ask = async () => false;
+    await importFiles([new File([file('a')], 'a.jhpack'), new File([twinBytes(1)], 'twins.json')], ask);
+    expect(job().items[1].id).toBe(TWINS_ID);
+    const report = { qid: 'a-01', twin: 5, text: '오타', at: 1 };
+    useStore.setState({ ...initialState(), hydrated: true, reports: [report] });
+    for (const v of [2, 3]) {
+      await importFiles([next(v)], ask);
+      const lib = useLibrary.getState();
+      expect(twinKeys(lib.twins, 'a-01')).toEqual([6]);
+      expect(withNumbers(lib.questions.get('a-01')!, lib.twins, 5)).toMatchObject({ stem: '숫자 5', gone: true });
+    }
+    // the version before an answer as printed: the next one is counted from there
+    useStore.setState({ reports: [], q: { 'a-01': { ...record(undefined, { ok: true, pick: 1, sec: 1, at: 1 }, '2026-01-01'), past: 5 } } });
+    await importFiles([next(4)], ask);
+    expect(withNumbers(useLibrary.getState().questions.get('a-01')!, useLibrary.getState().twins, 5)).toBeDefined();
+    useStore.setState({ q: {} });
+    await importFiles([next(5)], ask);
+    expect(useLibrary.getState().twins.get('a-01')).toEqual(other);
+  });
+
+  it('comes from a file, too, and goes with everything else', async () => {
+    const ask = vi.fn(async () => false);
+    await importFiles([new File([twinBytes(2)], 'twins.json')], ask);
+    expect(states()).toEqual(['done']);
+    await importFiles([new File([twinBytes(1)], 'twins.json')], ask);
+    expect(ask).toHaveBeenCalledWith('숫자 바꾼 문제', 2, 1);
+    expect(useLibrary.getState().twinFile?.version).toBe(2);
+    await useLibrary.getState().remove(TWINS_ID);
+    expect(useLibrary.getState().twinFile).toBeUndefined();
+    expect(useLibrary.getState().twins.has('a-01')).toBe(false);
   });
 });
 

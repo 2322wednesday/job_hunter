@@ -3,11 +3,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { AptPrefs } from '../../types/state';
 import { Icon } from '../../components/Icon';
 import { Seg, Sheet } from '../../components/ui';
+import { useLibrary } from '../../pack/library';
 import { persistNow, useStore } from '../../state/store';
 import { targetSec } from '../run';
 import { useDraw, useWaiting } from './hooks';
 import { Words } from './parts';
-import { FEEDBACK_WORDS, optionWords, ORDER_HINT, ORDER_WORDS, specOf, STATUS_WORDS, TIMER_HINT, TIMER_WORDS, type PackName, type Status } from './words';
+import { FEEDBACK_WORDS, NUMBERS_HINT, NUMBERS_WORDS, optionWords, ORDER_HINT, ORDER_WORDS, specOf, STATUS_WORDS, TIMER_HINT, TIMER_WORDS, type PackName, type Status } from './words';
 
 /** Choices for this visit only; the rest is kept in settings.apt. */
 export interface Pick {
@@ -20,6 +21,7 @@ const COUNTS = ([5, 10, 20] as const).map((value) => ({ value, label: `${value}�
 const ORDERS = (['smart', 'random', 'book'] as const).map((value) => ({ value, label: ORDER_WORDS[value] }));
 const FEEDBACKS = (['now', 'end'] as const).map((value) => ({ value, label: FEEDBACK_WORDS[value] }));
 const TIMERS = (['pace', 'exam', 'off'] as const).map((value) => ({ value, label: TIMER_WORDS[value] }));
+const NUMBERS = (['new', 'book'] as const).map((value) => ({ value, label: NUMBERS_WORDS[value] }));
 const STATUSES = (['all', 'new', 'wrong'] as const).map((value) => ({ value, label: STATUS_WORDS[value] }));
 
 export function StartBar({ title, types, from, view, onChange, packs, mixed }: { title: string; types: string[]; from: string; view: Pick; onChange: (p: Partial<Pick>) => void; packs: PackName[]; mixed?: boolean }) {
@@ -27,6 +29,7 @@ export function StartBar({ title, types, from, view, onChange, packs, mixed }: {
   const prefs = useStore((s) => s.settings.apt);
   // the set that waits on this page is the next step then, not a new one
   const waiting = useWaiting(from);
+  const changeable = useLibrary((s) => types.some((t) => s.twinTypes.has(t)));
   const { subs, packs: books, status } = view;
   const spec = useMemo(() => specOf(types, { subs, packs: books, status }), [types, subs, books, status]);
   const draw = useDraw(title, spec, from);
@@ -75,6 +78,11 @@ export function StartBar({ title, types, from, view, onChange, packs, mixed }: {
           <Option title="시간" hint={TIMER_HINT[prefs.timer]}>
             <Seg label="시간" value={prefs.timer} options={TIMERS} onChange={(timer) => set({ timer })} />
           </Option>
+          {changeable && (
+            <Option title="다시 푸는 수리 문제" hint={NUMBERS_HINT[prefs.numbers]}>
+              <Seg label="다시 푸는 수리 문제" value={prefs.numbers} options={NUMBERS} onChange={(numbers) => set({ numbers })} />
+            </Option>
+          )}
           <div className="ap-once">
             <Option title="풀 문제" hint="여기부터는 이번에만 적용돼요.">
               <Seg label="풀 문제" value={status} options={STATUSES} onChange={(s) => onChange({ status: s })} />

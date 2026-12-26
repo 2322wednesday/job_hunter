@@ -3,7 +3,8 @@
 import { create } from 'zustand';
 import type { AreaInfo, Block, Pack, Question, TypeInfo } from '../types/question';
 import { useStore } from '../state/store';
-import { installPack, listPacks, readAsset, removePack, type InstalledPack } from './storage';
+import { installPack, installTwins, listPacks, loadTwins, readAsset, removePack, removeTwins, type InstalledPack, type InstalledTwins } from './storage';
+import { isTwinStart, NO_TWINS, shelfOf, TWINS_ID, twinKeys, type TwinFile, type Twins } from './twins';
 
 export const SAMPLE_ID = 'sample';
 
@@ -13,6 +14,10 @@ export interface LibQuestion extends Question {
   typeInfo: TypeInfo;
   /** the passage or table shared with its neighbours (Pack.groups) */
   shared?: Block[];
+  /** not as printed, but with the numbers of this version (withNumbers in twins.ts) */
+  twin?: number;
+  /** a newer file has replaced this version */
+  gone?: true;
 }
 
 export interface Library {
@@ -24,10 +29,14 @@ export interface Library {
   questions: Map<string, LibQuestion>;
   /** type id → question ids in printed order */
   byType: Map<string, string[]>;
+  /** questions that can come with other numbers */
+  twins: Twins;
+  /** types that have such questions */
+  twinTypes: ReadonlySet<string>;
 }
 
 /** Merges packs: areas and types with the same id become one (first pack's names win). */
-export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] = []): Library {
+export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] = [], twins: Twins = NO_TWINS): Library {
   const areas = new Map<string, AreaInfo>();
   for (const p of packs) {
     for (const a of p.areas) {
@@ -52,41 +61,69 @@ export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] 
     }
   }
   const used = [...areas.values()].map((a) => ({ ...a, types: a.types.filter((t) => byType.has(t.id)) })).filter((a) => a.types.length);
-  return { packs: installed, sample: packs.length === 1 && packs[0].id === SAMPLE_ID, areas: used, questions, byType };
+  const sample = packs.length === 1 && packs[0].id === SAMPLE_ID;
+  // beside the books the few sample questions do not count: without the file the books have no other numbers
+  const changes = (id: string) => (sample || questions.get(id)!.pack !== SAMPLE_ID) && twinKeys(twins, id).length > 0;
+  const twinTypes = new Set([...byType].filter(([, ids]) => ids.some(changes)).map(([type]) => type));
+  return { packs: installed, sample, areas: used, questions, byType, twins, twinTypes };
 }
 
 /** The installed packs with the sample behind them. A set may be open and answers may wait in 오답 복습 when the first
  *  pack arrives: sample questions with a record stay in the types, the others can only be opened by their id. */
-export function withSample(rows: InstalledPack[], sample: Pack, met: (qid: string) => boolean): Library {
-  if (!rows.length) return buildLibrary([sample]);
+export function withSample(rows: InstalledPack[], sample: Pack, met: (qid: string) => boolean, twins: Twins = NO_TWINS): Library {
+  if (!rows.length) return buildLibrary([sample], [], twins);
   const kept = { ...sample, questions: sample.questions.filter((q) => met(q.id)) };
-  const lib = buildLibrary([...rows.map((r) => r.pack), kept], rows);
+  const lib = buildLibrary([...rows.map((r) => r.pack), kept], rows, twins);
   for (const [id, q] of buildLibrary([sample]).questions) if (!lib.questions.has(id)) lib.questions.set(id, q);
   return lib;
 }
 
 interface LibraryStore extends Library {
   status: 'loading' | 'ready' | 'error';
+  /** the file of number-changed questions on this phone, without its questions */
+  twinFile?: { version: number; title: string; questions: number; bytes: number; installedAt: number };
   load(): Promise<void>;
-  install(buf: ArrayBuffer, onProgress?: (done: number, total: number) => void): Promise<InstalledPack>;
+  /** a pack or the file of number-changed questions */
+  install(buf: ArrayBuffer, onProgress?: (done: number, total: number) => void): Promise<{ id: string; title: string }>;
   remove(id: string): Promise<void>;
 }
 
-const EMPTY: Library = { packs: [], sample: false, areas: [], questions: new Map(), byType: new Map() };
+const EMPTY: Library = { packs: [], sample: false, areas: [], questions: new Map(), byType: new Map(), twins: NO_TWINS, twinTypes: new Set() };
+const aboutTwins = ({ file, bytes, installedAt }: InstalledTwins) => ({ version: file.version, title: file.title, questions: Object.keys(file.questions).length, bytes, installedAt });
 let loading: Promise<void> | null = null;
+/** After something was written: a load that is on its way may have read before that. */
+async function reload(): Promise<void> {
+  await loading;
+  await useLibrary.getState().load();
+}
+
+/** Changed numbers that the open set, the records and the reports speak of: [question, version]. */
+function numbersInUse(): [string, number][] {
+  const { q, run, reports } = useStore.getState();
+  const rows: [string, number | undefined][] = [...Object.entries(run?.twins ?? {}), ...Object.entries(q).map(([id, r]): [string, number | undefined] => [id, r.twin ?? r.past]), ...reports.map((r): [string, number | undefined] => [r.qid, r.twin])];
+  return rows.filter((r): r is [string, number] => !!r[1]);
+}
 
 /** Other windows of the app on this device: a new version replaces the pictures they are showing, too. */
 const windows = typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('job-hunter-packs') : null;
 
-export const useLibrary = create<LibraryStore>()((set, get) => ({
+export const useLibrary = create<LibraryStore>()((set) => ({
   ...EMPTY,
   status: 'loading',
   load() {
     loading ??= (async () => {
       try {
-        const [rows, sample] = await Promise.all([listPacks(), import('../content/sample.json'), useStore.getState().hydrate()]);
+        const [rows, changed, sample, own] = await Promise.all([
+          listPacks(),
+          loadTwins().catch(() => undefined), // the books can be read without it
+          import('../content/sample.json'),
+          import('../content/sample.twins.json'),
+          useStore.getState().hydrate(),
+        ]);
         const { q, marks, notes, run } = useStore.getState();
-        set({ ...withSample(rows, sample.default as unknown as Pack, (id) => !!(q[id] || marks[id] || notes[id] || run?.qids.includes(id))), status: 'ready' });
+        const twins: Twins = new Map([...Object.entries((own.default as unknown as TwinFile).questions), ...shelfOf(changed)]);
+        const met = (id: string) => !!(q[id] || marks[id] || notes[id] || run?.qids.includes(id));
+        set({ ...withSample(rows, sample.default as unknown as Pack, met, twins), twinFile: changed && aboutTwins(changed), status: 'ready' });
       } catch {
         set({ status: 'error' });
       } finally {
@@ -96,24 +133,32 @@ export const useLibrary = create<LibraryStore>()((set, get) => ({
     return loading;
   },
   async install(buf, onProgress) {
-    return installPack(buf, onProgress, async () => {
+    if (isTwinStart(new Uint8Array(buf))) {
+      await useStore.getState().hydrate();
+      const { file } = await installTwins(buf, numbersInUse());
+      await reload();
+      windows?.postMessage('changed');
+      return file;
+    }
+    const { pack } = await installPack(buf, onProgress, async () => {
       dropUrls();
-      await get().load();
+      await reload();
       dropUrls(); // pictures asked for meanwhile are those of the old version
       windows?.postMessage('changed');
     });
+    return pack;
   },
   async remove(id) {
-    await removePack(id);
+    await (id === TWINS_ID ? removeTwins() : removePack(id));
     dropUrls();
-    await get().load();
+    await reload();
     windows?.postMessage('changed');
   },
 }));
 
 windows?.addEventListener('message', () => {
   dropUrls();
-  void useLibrary.getState().load().then(dropUrls);
+  void reload().then(dropUrls);
 });
 
 // ---------------------------------------------------------------- pictures

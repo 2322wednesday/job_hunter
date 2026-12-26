@@ -54,8 +54,10 @@ export function Result({ run }: { run: AptRun }) {
         }),
       ),
   );
-  const again = once(() => startRun({ title: againText(sum), from: run.from, qids: sum.again, prefs: { ...run.prefs, ...explained(run.prefs.timer) } }));
-  const another = once(() => startSpec(run.title, run.spec!, run.from, run.prefs));
+  /** the options of this set go on; the one for the numbers may have been changed meanwhile */
+  const prefs = () => ({ ...run.prefs, numbers: useStore.getState().settings.apt.numbers });
+  const again = once(() => startRun({ title: againText(sum), from: run.from, qids: sum.again, prefs: { ...prefs(), ...explained(run.prefs.timer) } }));
+  const another = once(() => startSpec(run.title, run.spec!, run.from, prefs()));
 
   const timeUp = run.prefs.timer === 'exam' && run.used >= run.limit;
   const [limit, used] = [koDuration(run.limit), koDuration(run.used)];
@@ -150,7 +152,7 @@ export function Result({ run }: { run: AptRun }) {
           </p>
           <div className="list pl-list">
             {sum.rows.map((r, k) => (
-              <Row key={r.qid} r={r} no={k + 1} label={nameOf(lib.questions.get(r.qid))} onOpen={() => (place = { id: run.id, y: window.scrollY })} />
+              <Row key={r.qid} r={r} twin={run.twins?.[r.qid] ?? 0} no={k + 1} label={nameOf(lib.questions.get(r.qid))} onOpen={() => (place = { id: run.id, y: window.scrollY })} />
             ))}
           </div>
         </section>
@@ -179,9 +181,9 @@ const nameOf = (q: ReturnType<ReturnType<typeof useLibrary.getState>['questions'
 
 const MARK: Record<Mark, string> = { ok: '맞음', bad: '틀림', dunno: '모르겠어요', open: '안 풂' };
 
-function Row({ r, no, label, onOpen }: { r: ResultRow; no: number; label: string; onOpen: () => void }) {
+function Row({ r, twin, no, label, onOpen }: { r: ResultRow; twin: number; no: number; label: string; onOpen: () => void }) {
   return (
-    <a className="li pl-row" href={`${link('/q', r.qid)}?show=1`} onClick={onOpen}>
+    <a className="li pl-row" href={`${link('/q', r.qid)}?show=1&n=${twin}`} onClick={onOpen}>
       <span className={`pl-row-m ${r.mark}`} aria-hidden="true">
         {r.mark === 'ok' ? <Icon name="check" size={18} /> : r.mark === 'open' ? '–' : <Icon name="x" size={18} />}
       </span>

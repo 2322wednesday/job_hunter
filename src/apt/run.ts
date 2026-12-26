@@ -4,10 +4,12 @@
 import type { AptPrefs, AptRun, SetSpec, StreakEvent } from '../types/state';
 import { useStore } from '../state/store';
 import { useLibrary } from '../pack/library';
+import { twinKeys } from '../pack/twins';
 import { dayKey, studyDayNum } from '../lib/dates';
 import { uid } from '../lib/id';
 import { XP } from '../lib/gamify';
 import { nextFood } from '../pet/foods';
+import { asked, freshNumbers, newNumbers, sameTable } from './numbers';
 
 export interface RunInit {
   title: string;
@@ -29,20 +31,24 @@ export const answeredCount = (run: AptRun): number => answered(run).length;
 export const rightCount = (run: AptRun): number => run.qids.filter((id) => run.answers[id]?.ok).length;
 
 /** Answers that cannot be marked now because their pack is gone; handing the set in drops them. */
-export const unmarkable = (run: AptRun): number => answered(run).filter((id) => run.answers[id].ok === undefined && !useLibrary.getState().questions.has(id)).length;
+export const unmarkable = (run: AptRun): number => answered(run).filter((id) => run.answers[id].ok === undefined && !asked(run, id, useLibrary.getState())).length;
 
 /** Replaces state.run; an unfinished set is handed in first, with whatever was answered. */
 export function beginRun(init: RunInit): void {
-  const s = useStore.getState();
-  if (s.run && !s.run.done) finishRun();
-  s.setRun({
+  const { run, setRun, settings } = useStore.getState();
+  if (run && !run.done) finishRun();
+  const prefs = { ...settings.apt, ...init.prefs };
+  // with the records as they are now that the last set is booked
+  const twins = init.examId || prefs.numbers === 'book' ? {} : freshNumbers(init.qids, useStore.getState().q, useLibrary.getState());
+  setRun({
     id: uid('r'),
     title: init.title,
     from: init.from,
     qids: init.qids,
     i: 0,
     answers: {},
-    prefs: { ...s.settings.apt, ...init.prefs },
+    prefs,
+    ...(Object.keys(twins).length && { twins }),
     limit: Math.round(init.limit ?? init.qids.reduce((n, id) => n + targetSec(id), 0)),
     used: 0,
     startedAt: Date.now(),
@@ -73,6 +79,42 @@ export function setPick(qid: string, pick: number | null): void {
   if (useStore.getState().run?.answers[qid]?.ok === undefined) patchAnswer(qid, { pick });
 }
 
+/** Another version of a question that is not marked yet (0 = as printed); what was chosen before goes with its numbers. */
+export function setNumbers(qid: string, twin: number): void {
+  const { run, patchRun } = useStore.getState();
+  if (!run || run.done || run.answers[qid]?.ok !== undefined) return;
+  const { [qid]: _, ...rest } = run.twins ?? {};
+  patchRun({ twins: twin ? { ...rest, [qid]: twin } : rest });
+  patchAnswer(qid, { pick: null });
+}
+
+const unanswered = (run: AptRun, qid: string) => (run.answers[qid]?.pick ?? null) === null;
+
+/** To the numbers of the book, or away from them. Questions on the same table go along while they have no answer: a set
+ *  shows one table. */
+export function swapNumbers(qid: string): void {
+  const { run, q } = useStore.getState();
+  const lib = useLibrary.getState();
+  if (!run) return;
+  const table = sameTable(qid, run.qids, lib).filter((id) => twinKeys(lib.twins, id).length);
+  const along = table.filter((id) => id === qid || unanswered(run, id));
+  const shown = table.filter((id) => !along.includes(id)).map((id) => run.twins?.[id] ?? 0);
+  for (const id of along) {
+    const as = shown.find((key) => twinKeys(lib.twins, id).includes(key));
+    setNumbers(id, run.twins?.[qid] ? 0 : (as ?? newNumbers(id, along, q, lib)));
+  }
+}
+
+/** A file that arrived while the set was open may have replaced numbers that the set uses: a question without an answer
+ *  gets others. */
+export function replaceLostNumbers(): void {
+  const { run, q } = useStore.getState();
+  const lib = useLibrary.getState();
+  if (!run || run.done) return;
+  const lost = run.qids.filter((id) => run.twins?.[id] && lib.questions.has(id) && !twinKeys(lib.twins, id).includes(run.twins[id]) && unanswered(run, id));
+  for (const id of lost) setNumbers(id, newNumbers(id, sameTable(id, lost, lib), q, lib));
+}
+
 export const goTo = (i: number): void => {
   const { run, patchRun } = useStore.getState();
   if (run) patchRun({ i: Math.max(0, Math.min(run.qids.length - 1, i)) });
@@ -83,7 +125,7 @@ function book(qid: string): void {
   const s = useStore.getState();
   const a = s.run?.answers[qid];
   if (!s.run || !a || a.ok !== undefined || a.pick === null) return;
-  const q = useLibrary.getState().questions.get(qid);
+  const q = asked(s.run, qid, useLibrary.getState());
   if (!q) return; // the pack was removed while the set was open
   const ok = a.pick === q.answer;
   const now = Date.now();
@@ -91,7 +133,7 @@ function book(qid: string): void {
   const prev = s.q[qid];
   const again = prev?.last === 1 && dayKey(prev.at) === today;
   const xp = ok ? (again ? 1 : XP.aptOk + (prev?.last === 0 ? XP.fixed : 0)) : a.pick === 0 && a.sec < 5 ? 0 : XP.aptTry;
-  s.recordQuestion(qid, { ok, pick: a.pick, sec: a.sec, at: now });
+  s.recordQuestion(qid, { ok, pick: a.pick, sec: a.sec, at: now, twin: q.twin });
   const events = s.recordActivity({ module: 'apt', xp, seconds: a.sec, n: 1, ok: ok ? 1 : 0 });
   patchAnswer(qid, { ok });
   note(xp, events);

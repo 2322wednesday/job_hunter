@@ -1,23 +1,30 @@
 // #/q/:qid: one question outside a set. The answer stays hidden until it is asked for (?show=1 shows it at once).
+// It has the numbers it was last solved with, or those of ?n= (0 = as printed; src/pack/twins.ts).
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { hashQuery, link, type Route } from '../lib/router';
-import { EmptyState, TopBar } from '../components/ui';
+import { EmptyState, Seg, TopBar } from '../components/ui';
 import { CIRCLED, Choices, QuestionBody, Solution } from '../components/QuestionView';
 import { koDuration, useStudyDay } from '../lib/platform';
 import { dayKey, formatKoDate } from '../lib/dates';
 import { backText } from '../apt/player/model';
-import { MarkButton, NoteText, QuestionActions, QuestionSheets, Source, type QSheet } from '../apt/player/parts';
+import { MarkButton, NoteText, QuestionActions, QuestionSheets, Source, useChanges, type QSheet } from '../apt/player/parts';
 import { explained, startRun } from '../apt/start';
 import type { QState } from '../types/state';
 import { useLibrary } from '../pack/library';
+import { withNumbers } from '../pack/twins';
 import { useStore } from '../state/store';
 import '../styles/player.css';
 
 export default function QuestionScreen({ route }: { route: Route }) {
   const { qid } = route.params;
   const status = useLibrary((s) => s.status);
-  const q = useLibrary((s) => s.questions.get(qid));
+  const printed = useLibrary((s) => s.questions.get(qid));
+  const twins = useLibrary((s) => s.twins);
   const record = useStore((s) => s.q[qid]);
+  const wanted = hashQuery().get('n'); // gone from the address after another answer from here
+  const changed = printed && withNumbers(printed, twins, wanted === null ? record?.twin : Number(wanted)); // undefined: not on this phone
+  const [book, setBook] = useState(false);
+  const q = book ? printed : (changed ?? printed);
   const today = useStudyDay();
   const [shown, setShown] = useState(() => hashQuery().get('show') === '1');
   const [open, setOpen] = useState<QSheet | null>(null);
@@ -41,7 +48,7 @@ export default function QuestionScreen({ route }: { route: Route }) {
             </a>
           </EmptyState>
         )}
-        <Record record={record} today={today} />
+        <Record qid={qid} record={record} today={today} />
         <NoteText qid={qid} />
       </>
     );
@@ -49,7 +56,9 @@ export default function QuestionScreen({ route }: { route: Route }) {
   const solve = async () => {
     if (busy.current) return;
     busy.current = true;
-    await startRun({ title: q.typeInfo.name, from: link('/q', qid), qids: [qid], prefs: explained(useStore.getState().settings.apt.timer) });
+    // whoever is looking at the numbers of the book gets those
+    const prefs = { ...explained(useStore.getState().settings.apt.timer), ...(book && { numbers: 'book' as const }) };
+    await startRun({ title: q.typeInfo.name, from: link('/q', qid), qids: [qid], prefs });
     busy.current = false;
   };
 
@@ -60,9 +69,22 @@ export default function QuestionScreen({ route }: { route: Route }) {
         <div className="pl-head">
           <Source q={q} />
         </div>
-        <div className="q">
+        {changed?.twin && (
+          <Seg
+            label="어떤 숫자로 볼까요?"
+            value={book ? 'book' : 'new'}
+            options={[
+              { value: 'new', label: '숫자 바꾼 문제' },
+              { value: 'book', label: '책에 있는 문제' },
+            ]}
+            onChange={(v) => setBook(v === 'book')}
+          />
+        )}
+        {q.gone && <p className="pl-gone small muted">그 뒤에 새 숫자로 바뀐 문제예요. 전에 푼 모습 그대로 보여 드려요.</p>}
+        {!changed && <p className="pl-gone small muted">그때의 숫자는 이 휴대폰에 없어서 책에 있는 문제를 보여 드려요.</p>}
+        <div className="q" key={q.twin ?? 0}>
           <QuestionBody q={q} />
-          <Choices q={q} pick={shown ? (record?.pick ?? 0) : 0} reveal={shown} />
+          <Choices q={q} pick={shown && record?.twin === q.twin ? (record?.pick ?? 0) : 0} reveal={shown} />
         </div>
         <div className="row pl-view-go">
           <button type="button" className="btn grow" onClick={() => void solve()}>
@@ -80,7 +102,7 @@ export default function QuestionScreen({ route }: { route: Route }) {
             </div>
           </section>
         )}
-        <Record record={record} today={today} />
+        <Record qid={qid} record={record} today={today} />
         <NoteText qid={qid} onEdit={() => setOpen('note')} />
         <QuestionActions q={q} revealed={shown} onOpen={setOpen} />
       </div>
@@ -89,9 +111,10 @@ export default function QuestionScreen({ route }: { route: Route }) {
   );
 }
 
-function Record({ record, today }: { record?: QState; today: string }) {
+function Record({ qid, record, today }: { qid: string; record?: QState; today: string }) {
+  const changes = useChanges(qid);
   if (!record) return null;
-  const back = backText(record, today);
+  const back = backText(record, today, changes);
   return (
     <p className="pl-record small muted">
       {record.n}번 풀어 {record.ok}번 맞혔어요. 마지막은 {formatKoDate(dayKey(record.at))}, {koDuration(record.sec)} 걸렸어요.

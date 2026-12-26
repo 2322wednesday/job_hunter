@@ -4,7 +4,7 @@ Phone-first PWA (Vite, React, TypeScript, zustand, IndexedDB; no backend, no CSS
 recruitment tests: 인적성 questions by type, the nine 역량검사 games, alphabet order, and a hamster that grows.
 
 - `docs/SPEC.md`: product, screens, rules, who owns which files. `docs/GAMES.md`: the games. `docs/EXTRACTION.md`: from a
-  scanned book to a question pack.
+  scanned book to a question pack. `docs/TWINS.md`: number-changed versions of math questions, for solving them again.
 - UI text is Korean (polite 해요체); code, comments and docs are English.
 
 ## This repository is public
@@ -25,6 +25,7 @@ recruitment tests: 인적성 questions by type, the nine 역량검사 games, alp
 - `BASE_PATH=/job_hunter/ npm run build && node scripts/smoke.mjs`: every screen of the built app, online and offline
 - `ENGINE=webkit` before any of these three scripts: the engine of the iPhone instead of Chromium (scripts/app.mjs)
 - `node scripts/pack/check.mjs | preview.mjs | text.mjs | zoom.mjs | build.mjs`: question packs (docs/EXTRACTION.md)
+- `python3 scripts/pack/twins/run.py check`, `node scripts/pack/twins.mjs`: number-changed questions (docs/TWINS.md)
 - Push to `main` deploys to GitHub Pages (`.github/workflows/deploy.yml`)
 
 ## Rules that are easy to break
@@ -33,9 +34,11 @@ recruitment tests: 인적성 questions by type, the nine 역량검사 games, alp
   `void persistNow()`.
 - The study day ends at 04:00 in Seoul: use `src/lib/dates.ts`, never local dates.
 - Question ids are permanent (the learner's records hang on them). Screens must tolerate ids without a pack.
+- The question of a set comes from `asked(run, qid, lib)` (`src/apt/numbers.ts`), never straight from the library: it may have
+  other numbers and another answer.
 - Storage is shared with other apps on the same `github.io` origin: only touch keys that start with `job-hunter`.
-- Modules used by the Node scripts (`src/lib/{rich,latex}.ts`, `src/pack/format.ts`, `src/types/question.ts`) keep explicit
-  `.ts` import extensions and erasable TypeScript only.
+- Modules used by the Node scripts (`src/lib/{rich,latex,chart}.ts`, `src/pack/{format,twins}.ts`, `src/types/question.ts`) keep
+  explicit `.ts` import extensions and erasable TypeScript only.
 - iPhone home-screen app: no `<a download>`, share and clipboard inside the tap, inputs of at least 16 px, targets of at
   least 44 px. See SPEC section 8.
 - New fields in the saved state get a default in `migrate()` (`src/state/store.ts`).

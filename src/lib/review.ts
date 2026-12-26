@@ -10,6 +10,8 @@ export interface Attempt {
   pick: number;
   sec: number;
   at: number;
+  /** the question had the numbers of this version (twins.ts) */
+  twin?: number;
 }
 
 /** Right at first sight. Without a note of the first answer: never answered wrong. */
@@ -17,6 +19,7 @@ export const atFirst = (q: QState): boolean => (q.first === undefined ? q.ok ===
 
 /** The record of a question after one more attempt on study day `today`. */
 export function record(prev: QState | undefined, a: Attempt, today: DayKey): QState {
+  const past = prev?.twin ?? prev?.past;
   const next: QState = {
     n: (prev?.n ?? 0) + 1,
     ok: (prev?.ok ?? 0) + (a.ok ? 1 : 0),
@@ -27,6 +30,7 @@ export function record(prev: QState | undefined, a: Attempt, today: DayKey): QSt
     at: a.at,
     sec: Math.max(0, Math.round(a.sec)),
     pick: a.pick,
+    ...(a.twin ? { twin: a.twin } : past && { past }),
   };
   if (!a.ok) return { ...next, box: 0, due: addDays(today, STEPS[0]) };
   if (prev?.box === undefined) return next;

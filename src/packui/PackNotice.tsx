@@ -13,6 +13,7 @@ export function PackNotice() {
   const today = useStudyDay();
   const { ready, repo, meta, job } = usePackUi();
   const packs = useLibrary((s) => s.packs);
+  const twinFile = useLibrary((s) => s.twinFile);
   // before the packs are read, every pack in the repository would look like a new one
   const known = useLibrary((s) => s.status === 'ready');
   const sample = useLibrary((s) => s.sample);
@@ -34,7 +35,7 @@ export function PackNotice() {
     sample: known && sample,
     connected: !!repo,
     meta,
-    updates: known ? updatesOf(meta.index, packs, meta.removed) : [],
+    updates: known ? updatesOf(meta.index, packs, meta.removed, twinFile) : [],
     job: job?.running ? { done: job.items.filter((i) => i.state === 'done').length, n: job.items.length } : undefined,
     today,
     now: Date.now(),

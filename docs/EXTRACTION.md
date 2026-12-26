@@ -59,6 +59,8 @@ Needed: Node 24 and `npm install`; Python 3 with Pillow and `pdfimages`, `pdfinf
 }
 ```
 
+When the packs are built: math questions get versions with other numbers for solving them again (docs/TWINS.md).
+
 ## 2. Extracting
 
 Read the pages in `read/`, write `books/<book>/raw/<unit>.json` (or `<unit>.a.json`, `<unit>.b.json` … when a

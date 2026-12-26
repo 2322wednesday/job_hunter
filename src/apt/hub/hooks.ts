@@ -35,11 +35,12 @@ export function useOnce(): (go: () => Promise<unknown>) => Promise<void> {
 /** What a new set is drawn from: the records, with the answers of an unfinished set counted in. */
 export function useRecords() {
   const questions = useLibrary((s) => s.questions);
+  const twins = useLibrary((s) => s.twins);
   const saved = useStore((s) => s.q);
   const run = useStore((s) => s.run);
   const marks = useStore((s) => s.marks);
   const today = useStudyDay();
-  return useMemo(() => ({ q: withRun(saved, run, { questions }, today), marks }), [saved, run, questions, marks, today]);
+  return useMemo(() => ({ q: withRun(saved, run, { questions, twins }, today), marks }), [saved, run, questions, twins, marks, today]);
 }
 
 /** Draws a set beforehand, so that the button can name its real size. `spec` and `prefs` must be stable objects; null = no set. */

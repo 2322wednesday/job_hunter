@@ -3,7 +3,7 @@
 //   node scripts/pack/text.mjs <raw.json> [--no 01,02,…]            questions only: no answers, no solutions
 //   node scripts/pack/text.mjs <raw.json> [--no …] --answers        with answers, solutions and flags
 import { parseArgs } from 'node:util';
-import { readJson } from './raw.mjs';
+import { blockLines as lines, readJson } from './raw.mjs';
 
 const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { no: { type: 'string' }, answers: { type: 'boolean' } } });
 if (!positionals[0]) {
@@ -12,25 +12,6 @@ if (!positionals[0]) {
 }
 const raw = readJson(positionals[0]);
 const want = opt.no?.split(',').map((s) => s.trim());
-const cell = (c) => (typeof c === 'string' ? c : `${c.t}${c.cs || c.rs ? ` {${c.cs ?? 1}×${c.rs ?? 1}}` : ''}`);
-const table = (b, pad) => [[b.title, b.unit].filter(Boolean).join('  '), ...(b.head ?? []).map((r) => `# ${r.map(cell).join(' | ')}`), ...b.rows.map((r) => `  ${r.map(cell).join(' | ')}`), b.note].filter(Boolean).map((l) => pad + l);
-const lines = (blocks, pad = '  ') =>
-  (blocks ?? []).flatMap((b) => {
-    switch (b.k) {
-      case 'p':
-        return [pad + b.t.replaceAll('\n', `\n${pad}`)];
-      case 'box':
-        return [`${pad}┌ ${b.title ?? ''}`, ...lines(b.b, `${pad}│ `), `${pad}└`];
-      case 'list':
-        return b.items.map((i) => `${pad}${i.m ?? '•'} ${i.t.replaceAll('\n', `\n${pad}   `)}`);
-      case 'table':
-        return table(b, pad);
-      case 'grid':
-        return b.rows.map((r) => pad + r.map((c) => c.padEnd(5)).join(' '));
-      case 'img':
-        return [`${pad}[picture ${b.id}: ${b.title ? `${b.title} — ` : ''}${b.alt}]`, ...(b.data ? table(b.data, `${pad}  `) : [])];
-    }
-  });
 let group;
 for (const q of raw.questions) {
   if (want && !want.includes(q.no)) continue;

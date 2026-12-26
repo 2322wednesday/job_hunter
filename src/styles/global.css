@@ -47,6 +47,20 @@
   --bad-ink: #ad221b;
   --bad-soft: #fdeae7;
 
+  /* series of a chart, in this order (checked for colour blindness side by side), and text on them */
+  --c1: #257de0;
+  --c1-on: #ffffff;
+  --c2: #f47230;
+  --c2-on: #191919;
+  --c3: #00b894;
+  --c3-on: #191919;
+  --c4: #f2a600;
+  --c4-on: #191919;
+  --c5: #ee7fac;
+  --c5-on: #191919;
+  --c6: #008a17;
+  --c6-on: #ffffff;
+
   /* the current module; [data-m] below switches it for a whole screen */
   --m: var(--apt);
   --m-edge: var(--apt-edge);
@@ -89,6 +103,18 @@
     --ok-soft: #143322;
     --bad-ink: #ff8f84;
     --bad-soft: #3f1c18;
+    --c1: #338ced;
+    --c1-on: #191919;
+    --c2: #e76624;
+    --c2-on: #191919;
+    --c3: #00a888;
+    --c3-on: #191919;
+    --c4: #d28e05;
+    --c4-on: #191919;
+    --c5: #e24d8b;
+    --c5-on: #191919;
+    --c6: #0aac23;
+    --c6-on: #191919;
     --field: #85735f;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
     --edge: rgba(255, 224, 178, 0.3);
@@ -114,6 +140,18 @@
   --ok-soft: #143322;
   --bad-ink: #ff8f84;
   --bad-soft: #3f1c18;
+  --c1: #338ced;
+  --c1-on: #191919;
+  --c2: #e76624;
+  --c2-on: #191919;
+  --c3: #00a888;
+  --c3-on: #191919;
+  --c4: #d28e05;
+  --c4-on: #191919;
+  --c5: #e24d8b;
+  --c5-on: #191919;
+  --c6: #0aac23;
+  --c6-on: #191919;
   --field: #85735f;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   --edge: rgba(255, 224, 178, 0.3);

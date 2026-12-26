@@ -91,6 +91,8 @@ export function blockTexts(blocks: Block[] | undefined): string[] {
         return b.rows.flat().filter(Boolean);
       case 'img':
         return [...[b.title, b.alt].filter((s): s is string => !!s), ...(b.data ? table(b.data) : [])];
+      case 'chart':
+        return [b.title, b.unit, b.note, ...b.x, ...b.series.flatMap((s) => [s.name, ...s.v])].filter((s): s is string => !!s);
     }
   });
 }

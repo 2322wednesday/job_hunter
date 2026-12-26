@@ -172,6 +172,10 @@ describe('library', () => {
   it('keeps what the learner met of the sample when the first pack arrives', async () => {
     const some = pack('sample', 1, [question('s-1', 'calc'), question('s-2', 'calc')]);
     expect(withSample([], some, () => false)).toMatchObject({ sample: true, packs: [] });
+    // other numbers of the sample say nothing about the books
+    const twins = new Map([['s-1', [{ t: '', rows: [[5, 1, 0]] as [number, number, number][] }]]]);
+    expect(withSample([], some, () => false, twins).twinTypes.size).toBe(1);
+    expect(withSample([{ pack: pack('a', 1, [question('a-1', 'calc')]), installedAt: 0, bytes: 1 }], some, () => true, twins).twinTypes.size).toBe(0);
     const lib = withSample([{ pack: pack('a', 1, [question('a-1', 'calc')]), installedAt: 0, bytes: 1 }], some, (id) => id === 's-1');
     expect(lib.sample).toBe(false);
     expect(lib.byType.get('calc')).toEqual(['a-1', 's-1']);

@@ -8,6 +8,7 @@
 // See docs/EXTRACTION.md for the format and the procedure.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { valueOf } from '../../src/lib/chart.ts';
 import { richErrors, richPlain } from '../../src/lib/rich.ts';
 import { blockImages, blockTexts } from '../../src/pack/format.ts';
 import { Page, pageFile, READ_H } from './image.mjs';
@@ -31,6 +32,29 @@ export const rawFiles = (book) => {
 };
 export const typeMap = (tax) => new Map(tax.areas.flatMap((a) => a.types.map((t) => [t.id, { area: a, type: t }])));
 export const questionId = (book, unit, no) => `${book}-${unit}-${no}`;
+
+const cell = (c) => (typeof c === 'string' ? c : `${c.t}${c.cs || c.rs ? ` {${c.cs ?? 1}×${c.rs ?? 1}}` : ''}`);
+const tableLines = (b, pad) => [[b.title, b.unit].filter(Boolean).join('  '), ...(b.head ?? []).map((r) => `# ${r.map(cell).join(' | ')}`), ...b.rows.map((r) => `  ${r.map(cell).join(' | ')}`), b.note].filter(Boolean).map((l) => pad + l);
+/** Blocks as plain text, for reading in a terminal. */
+export const blockLines = (blocks, pad = '  ') =>
+  (blocks ?? []).flatMap((b) => {
+    switch (b.k) {
+      case 'p':
+        return [pad + b.t.replaceAll('\n', `\n${pad}`)];
+      case 'box':
+        return [`${pad}┌ ${b.title ?? ''}`, ...blockLines(b.b, `${pad}│ `), `${pad}└`];
+      case 'list':
+        return b.items.map((i) => `${pad}${i.m ?? '•'} ${i.t.replaceAll('\n', `\n${pad}   `)}`);
+      case 'table':
+        return tableLines(b, pad);
+      case 'grid':
+        return b.rows.map((r) => pad + r.map((c) => c.padEnd(5)).join(' '));
+      case 'img':
+        return [`${pad}[picture ${b.id}: ${b.title ? `${b.title} — ` : ''}${b.alt}]`, ...(b.data ? tableLines(b.data, `${pad}  `) : [])];
+      case 'chart':
+        return tableLines({ ...b, title: `[chart, ${b.kind}] ${b.title ?? ''}`, head: [['', ...b.x]], rows: b.series.map((s) => [s.name, ...s.v]) }, pad);
+    }
+  });
 
 const isObj = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v) => typeof v === 'string';
@@ -63,6 +87,7 @@ const KEYS = {
   table: ['title', 'unit', 'head', 'rows', 'note'],
   grid: ['rows'],
   img: ['id', 'alt', 'title', 'data'],
+  chart: ['kind', 'flat', 'title', 'unit', 'note', 'x', 'series'],
 };
 
 function checkTable(b, at, err) {
@@ -88,6 +113,21 @@ function checkTable(b, at, err) {
   if (new Set(widths).size > 1) err(`${at}: rows have different widths (${widths.join(', ')} columns) — check colspans/rowspans and missing cells`);
 }
 
+const CHARTS = ['line', 'bar', 'pie', 'points', 'stack'];
+/** A chart that the app draws (src/components/Chart.tsx): only in questions with changed numbers. */
+function checkChart(b, at, err) {
+  if (!CHARTS.includes(b.kind)) err(`${at}: kind must be one of ${CHARTS.join(', ')}`);
+  if (!(Array.isArray(b.x) && b.x.length && b.x.every(str))) return err(`${at}: x must be a list of names`);
+  if (!(Array.isArray(b.series) && b.series.length && b.series.every((s) => isObj(s) && str(s.name) && Array.isArray(s.v)))) return err(`${at}: series must be a list of {name, v}`);
+  for (const s of b.series) {
+    if (s.v.length !== b.x.length) err(`${at}: "${s.name}" has ${s.v.length} values for ${b.x.length} places`);
+    // nothing, or a dash: there is no value
+    for (const t of s.v) if (!str(t) || (!/^[−–-]?$/.test(t) && valueOf(t) === null)) err(`${at}: ${JSON.stringify(t)} is no value`);
+  }
+  if (b.series.length > 6 || (b.kind === 'pie' && b.x.length > 6)) err(`${at}: more parts than there are colours`);
+  if (b.kind === 'points' && b.series.length !== 2) err(`${at}: a chart of points needs two series`);
+}
+
 export function checkBlocks(blocks, at, err) {
   if (!Array.isArray(blocks)) return err(`${at}: must be a list of blocks`);
   blocks.forEach((b, i) => {
@@ -98,6 +138,7 @@ export function checkBlocks(blocks, at, err) {
     if (b.k === 'box') checkBlocks(b.b, `${here}.b`, err);
     if (b.k === 'list' && !(Array.isArray(b.items) && b.items.length && b.items.every((x) => isObj(x) && str(x.t)))) err(`${here}: list items must be {m?, t}`);
     if (b.k === 'table') checkTable(b, here, err);
+    if (b.k === 'chart') checkChart(b, here, err);
     if (b.k === 'grid' && !(Array.isArray(b.rows) && b.rows.every((r) => Array.isArray(r) && r.every(str)))) err(`${here}: grid rows must be lists of strings`);
     if (b.k === 'img') {
       if (!str(b.id)) err(`${here}: img needs an id`);

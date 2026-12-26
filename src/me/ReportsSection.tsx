@@ -37,9 +37,12 @@ export function ReportsSection() {
     <Group title={`신고한 문제 ${reports.length}건`}>
       {newest.slice(0, all ? undefined : SHORT).map((r) => (
         <div key={`${r.qid}-${r.at}`} className="me-report">
-          <a className="grow" href={link('/q', r.qid)}>
+          <a className="grow" href={`${link('/q', r.qid)}?n=${r.twin ?? 0}`}>
             <span className="me-t">{r.text}</span>
-            <span className="me-d">{placeOf(r.qid, lib) ?? `${r.qid} · 문제팩 없음`}</span>
+            <span className="me-d">
+              {placeOf(r.qid, lib) ?? `${r.qid} · 문제팩 없음`}
+              {r.twin && ' · 숫자 바꿈'}
+            </span>
           </a>
           <button type="button" className="icon-btn" aria-label={`신고 지우기: ${r.text}`} onClick={() => void remove(r.qid, r.at)}>
             <Icon name="trash" />

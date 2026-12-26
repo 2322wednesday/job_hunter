@@ -17,6 +17,8 @@ export interface AptPrefs {
   feedback: 'now' | 'end';
   /** 'pace' = shows the target time per question; 'exam' = the set ends when the total time is up; 'off' */
   timer: 'pace' | 'exam' | 'off';
+  /** a question that is solved again: 'new' = with other numbers where there are any, 'book' = as printed */
+  numbers: 'new' | 'book';
 }
 
 export interface Settings {
@@ -46,6 +48,10 @@ export interface QState {
   at: number;
   sec: number;
   pick: number;
+  /** the last answer was given to this version with other numbers (twins.ts); absent = as printed */
+  twin?: number;
+  /** answered as printed since: the version before that, so that the next one is a new one and not the first again */
+  past?: number;
   /** 오답 복습: stage 0-3 and the study day it is due; absent = not in review */
   box?: number;
   due?: DayKey;
@@ -169,6 +175,8 @@ export interface AptRun {
   i: number;
   answers: Record<string, RunAnswer>;
   prefs: AptPrefs;
+  /** questions that this set asks with other numbers: id → version (twins.ts) */
+  twins?: Record<string, number>;
   /** time limit of the whole set in seconds (timer 'exam') */
   limit: number;
   /** seconds used so far; stands still while the app is in the background */
@@ -203,6 +211,8 @@ export interface QuestionReport {
   qid: string;
   text: string;
   at: number;
+  /** it is about this version with other numbers */
+  twin?: number;
 }
 
 export interface PersistedState {

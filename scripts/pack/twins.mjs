@@ -1,0 +1,130 @@
+#!/usr/bin/env node
+// Builds the file of number-changed questions (docs/TWINS.md).
+//   node scripts/pack/twins.mjs              <data>/twins/**/*.py → <data>/packs/twins.json, and its row in <data>/index.json
+//   node scripts/pack/twins.mjs --sample     scripts/pack/twins/sample.py → src/content/sample.twins.json
+//   node scripts/pack/twins.mjs --find <id> <key>    what the learner saw who reported "<id> · 숫자 바꿈 <key>" (an older
+//                                            file: git show <commit>:packs/twins.json in the data folder, then --in <file>)
+// The file gets a new version only when it changed. Texts are checked like those of the packs.
+import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual, parseArgs, promisify } from 'node:util';
+import path from 'node:path';
+import { richErrors } from '../../src/lib/rich.ts';
+import { blockImages, blockTexts, decodePack } from '../../src/pack/format.ts';
+import { decodeTwins, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
+import { blockLines, checkBlocks, DATA, readJson, ROOT } from './raw.mjs';
+
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { sample: { type: 'boolean' }, find: { type: 'boolean' }, in: { type: 'string' } } });
+const sample = opt.sample || (opt.find && positionals[0]?.startsWith('sample-'));
+const target = sample ? path.join(ROOT, 'src/content/sample.twins.json') : path.join(DATA, 'packs/twins.json');
+const modules = sample ? [path.join(ROOT, 'scripts/pack/twins/sample.py')] : globSync('twins/**/*.py', { cwd: DATA }).sort().map((f) => path.join(DATA, f));
+const index = sample ? { packs: [] } : readJson(path.join(DATA, 'index.json'));
+
+/** the questions as printed */
+const printed = new Map();
+const books = sample ? [readJson(path.join(ROOT, 'src/content/sample.json'))] : index.packs.map((p) => decodePack(new Uint8Array(readFileSync(path.join(DATA, p.file))).buffer).pack);
+for (const p of books) for (const q of p.questions) printed.set(q.id, { ...q, ...(q.group && { shared: p.groups[q.group] }) });
+
+if (opt.find) {
+  const [id, key] = positionals;
+  const { questions } = decodeTwins(new Uint8Array(readFileSync(opt.in ?? target)).buffer);
+  const q = printed.get(id) && withNumbers(printed.get(id), new Map(Object.entries(questions)), Number(key));
+  if (!q) {
+    console.error(`${id} has no version ${key} in ${opt.in ?? target}`);
+    process.exit(1);
+  }
+  console.log([q.stem, ...blockLines([...(q.shared ?? []), ...(q.body ?? [])]), ...q.choices.map((c, i) => `${'①②③④⑤'[i]} ${c.t}`), `answer ${q.answer}`, ...blockLines(q.sol, '  > '), ...blockLines(q.tip, '  tip > '), ...[q.fix, q.note].filter(Boolean)].join('\n'));
+  process.exit(0);
+}
+
+const run = promisify(execFile);
+const { stdout } = await run('python3', [path.join(ROOT, 'scripts/pack/twins/run.py'), 'json', ...modules], { maxBuffer: 1 << 30 }).catch((e) => {
+  console.error(e.stderr || e.message);
+  process.exit(1);
+});
+const made = Object.entries(JSON.parse(stdout));
+
+/** The order in which the versions are asked: two in a row never have the same right answer, the last and the first
+ *  neither, as far as there are enough answers. `answers`: those of every question on the table, version by version. */
+function inTurn(answers) {
+  const n = answers[0].length;
+  const clash = (a, b) => answers.reduce((s, l) => s + (l[a] === l[b]), 0);
+  let best = { cost: Infinity };
+  const walk = (order, cost) => {
+    if (cost >= best.cost) return;
+    if (order.length === n) {
+      const all = cost + clash(order.at(-1), order[0]);
+      if (all < best.cost) best = { order: [...order], cost: all };
+      return;
+    }
+    for (let i = 0; i < n && best.cost > 0; i++) if (!order.includes(i)) walk([...order, i], cost + (order.length ? clash(order.at(-1), i) : 0));
+  };
+  walk([], 0);
+  return best;
+}
+const answersOf = (versions) => versions.map((v) => v.choices[v.answer - 1]);
+const onTable = Map.groupBy(made, ([id, versions]) => versions[0].joint ?? id);
+
+const problems = [];
+const questions = {};
+const twice = [];
+for (const [id, versions] of made) {
+  const q = printed.get(id);
+  const bad = (m) => problems.push(`${id}: ${m}`);
+  if (!q) {
+    bad('no such question');
+    continue;
+  }
+  const pictures = new Set([...blockImages(q.shared), ...blockImages(q.body), ...blockImages(q.sol), ...blockImages(q.tip)]);
+  // questions on the same table have the same key for versions that belong together (run.py: joint)
+  const turns = inTurn(onTable.get(versions[0].joint ?? id).map(([, v]) => answersOf(v)));
+  if (turns.cost) twice.push(id);
+  const list = turns.order.map((i) => versions[i]).map(({ answer, joint, ...text }) => ({ key: keyOf(joint ?? JSON.stringify([answer, text])), answer, text }));
+  for (const { answer, text } of list) {
+    const blocks = ['shared', 'body', 'sol', 'tip'].flatMap((k) => {
+      if (text[k]) checkBlocks(text[k], k, bad);
+      return text[k] ?? [];
+    });
+    for (const t of [text.stem, ...text.choices, text.fix, text.note, ...blockTexts(blocks)]) if (t !== undefined) for (const e of richErrors(t)) bad(`${e} in "${t.slice(0, 60)}"`);
+    for (const i of blockImages(blocks)) if (!pictures.has(i)) bad(`picture ${i} does not belong to the question`);
+    for (const k of ['shared', 'body']) if (q[k] && !text[k]) bad(`a version without the ${k} of the question`);
+    if (text.choices.length !== q.choices.length) bad(`${text.choices.length} choices, the book has ${q.choices.length}`);
+    if (new Set(text.choices).size < text.choices.length) bad(`two choices are the same: ${text.choices.join(' / ')}`);
+    if (!(answer >= 1 && answer <= text.choices.length)) bad(`answer ${answer}`);
+  }
+  questions[id] = packTwins(list);
+  // what the phone will show is what was made
+  const twins = new Map([[id, questions[id]]]);
+  for (const { key, answer, text } of list) {
+    const back = withNumbers(q, twins, key);
+    const same = back.answer === answer && isDeepStrictEqual(back.choices.map((c) => c.t), text.choices) && ['stem', 'body', 'shared', 'sol', 'tip', 'fix', 'note'].every((k) => isDeepStrictEqual(back[k], text[k]));
+    if (!same) bad(`version ${key} does not come back as it was`);
+  }
+}
+if (problems.length) {
+  console.error([...new Set(problems)].join('\n'));
+  process.exit(1);
+}
+
+const old = existsSync(target) ? readJson(target) : null;
+const title = '숫자 바꾼 수리 문제';
+// one question a line: changes can be read
+const rows = Object.entries(questions).map(([id, forms]) => `${JSON.stringify(id)}:${JSON.stringify(forms)}`);
+const fileOf = (version) => Buffer.from(`${JSON.stringify({ format: 'jobhunter.twins.v1', id: TWINS_ID, version, title }).slice(0, -1)},"questions":{\n${rows.join(',\n')}\n}}\n`);
+// byte by byte: the index below tells the phone size and checksum of the file that lies in the folder
+const same = old && fileOf(old.version).equals(readFileSync(target));
+const version = same ? old.version : (old?.version ?? 0) + 1;
+const bytes = fileOf(version);
+decodeTwins(new Uint8Array(bytes).buffer); // never write what the phone would refuse
+if (!same) writeFileSync(target, bytes);
+
+const gone = Object.keys(old?.questions ?? {}).filter((id) => !questions[id]);
+if (gone.length) console.warn(`  WARNING: ${gone.length} questions of version ${old.version} are gone: ${gone.slice(0, 10).join(', ')}`);
+if (twice.length) console.warn(`  the same answer twice in a row (too few different ones): ${twice.join(', ')}`);
+const n = made.reduce((s, [, v]) => s + v.length, 0);
+console.log(`twins v${version}: ${made.length} questions, ${n} versions, ${(bytes.length / 1e6).toFixed(2)} MB${same ? ' (unchanged)' : ''}`);
+if (!sample) {
+  index.twins = [{ id: TWINS_ID, version, title, file: 'packs/twins.json', bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), questions: made.length }];
+  writeFileSync(path.join(DATA, 'index.json'), JSON.stringify(index, null, 2) + '\n');
+}

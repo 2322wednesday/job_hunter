@@ -22,7 +22,11 @@ import { cleanPetName } from '../pet/pet';
 import { nextRecent } from '../abc/stats';
 import { toast } from '../components/ui';
 
-export const SCHEMA_VERSION = 1;
+/**
+ * To be raised when an older app would misread the records: it then refuses the backup (src/me/backup.ts).
+ * 2: an answer can belong to other numbers of a question (QState.twin, AptRun.twins); 1.0.3 took it for one to the book's.
+ */
+export const SCHEMA_VERSION = 2;
 /** kept per game and mode, so that much 연습 does not push the results of 실전 out; older plays are dropped */
 export const MAX_GAME_RESULTS = 200;
 
@@ -32,7 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   theme: 'system',
   textSize: 'm',
-  apt: { count: 10, order: 'smart', feedback: 'now', timer: 'pace' },
+  apt: { count: 10, order: 'smart', feedback: 'now', timer: 'pace', numbers: 'new' },
   backupRemindDays: 14,
 };
 

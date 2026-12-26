@@ -2,6 +2,7 @@
 import type { AptPrefs, AptRun, DayKey, QState, SetSpec } from '../types/state';
 import type { Library, LibQuestion } from '../pack/library';
 import { inReview, isDue, record } from '../lib/review';
+import { asked, type Shelf } from './numbers';
 
 type Lib = Pick<Library, 'questions' | 'byType'>;
 interface Records {
@@ -13,15 +14,15 @@ interface Records {
  * The records as they are once the answers of an unfinished set are booked. Starting a new set books them first
  * (beginRun), so a set drawn from the plain records would ask the same questions again.
  */
-export function withRun(q: Records['q'], run: AptRun | null, lib: Pick<Library, 'questions'>, today: DayKey): Records['q'] {
+export function withRun(q: Records['q'], run: AptRun | null, lib: Shelf, today: DayKey): Records['q'] {
   if (!run || run.done) return q;
   let next = q;
   for (const id of run.qids) {
     const a = run.answers[id];
-    const x = lib.questions.get(id);
+    const x = asked(run, id, lib);
     if (!x || typeof a?.pick !== 'number' || a.ok !== undefined) continue;
     if (next === q) next = { ...q };
-    next[id] = record(q[id], { ok: a.pick === x.answer, pick: a.pick, sec: a.sec, at: run.startedAt }, today);
+    next[id] = record(q[id], { ok: a.pick === x.answer, pick: a.pick, sec: a.sec, at: run.startedAt, twin: x.twin }, today);
   }
   return next;
 }

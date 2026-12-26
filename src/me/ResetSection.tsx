@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { confirmSheet, Sheet, toast } from '../components/ui';
 import { dayKey, formatKoDate } from '../lib/dates';
 import { useLibrary } from '../pack/library';
+import { TWINS_ID } from '../pack/twins';
 import { disconnect, openPackUi } from '../packui/store';
 import { useStore } from '../state/store';
 import { Block, Group } from './controls';
@@ -23,7 +24,8 @@ async function reset(packsToo: boolean): Promise<void> {
     // packs first: if one cannot be deleted, the records are still there and the learner can try again
     await openPackUi();
     await disconnect();
-    for (const { pack } of useLibrary.getState().packs) await useLibrary.getState().remove(pack.id);
+    const { packs, remove } = useLibrary.getState();
+    for (const id of [...packs.map((p) => p.pack.id), TWINS_ID]) await remove(id);
   }
   clearLocal();
   await useStore.getState().resetAll();

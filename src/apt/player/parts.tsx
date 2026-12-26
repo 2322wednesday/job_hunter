@@ -9,6 +9,7 @@ import { Sheet, toast } from '../../components/ui';
 import { koDuration } from '../../lib/platform';
 import { useLibrary, type LibQuestion } from '../../pack/library';
 import { persistNow, useStore } from '../../state/store';
+import { willChange } from '../numbers';
 import { against, backText } from './model';
 
 /** Book, section and number, as printed. */
@@ -21,6 +22,20 @@ export function Source({ q }: { q: LibQuestion }) {
     </span>
   );
 }
+
+/** Will this question come back with other numbers? */
+export function useChanges(qid: string): boolean {
+  const apt = useStore((s) => s.settings.apt);
+  return useLibrary((s) => willChange(qid, apt, s));
+}
+
+/** The numbers are not those of the book. */
+export const TwinChip = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className="pl-twin" aria-haspopup="dialog" onClick={onClick}>
+    <Icon name="refresh" size={14} />
+    숫자 바꿈
+  </button>
+);
 
 const toggleMark = (qid: string) => {
   useStore.getState().toggleMark(qid);
@@ -56,7 +71,7 @@ export function MarkButton({ qid }: { qid: string }) {
 /** "정답이에요" / "아쉬워요", the time against the target, and when the question comes back. */
 export function Verdict({ q, pick, sec, record, today, headRef }: { q: LibQuestion; pick: number; sec: number; record?: QState; today: DayKey; headRef?: React.Ref<HTMLHeadingElement> }) {
   const ok = pick === q.answer;
-  const back = backText(record, today);
+  const back = backText(record, today, useChanges(q.id));
   return (
     <div className={`pl-verdict ${ok ? 'ok' : 'bad'}`}>
       <h2 ref={headRef} tabIndex={-1} className="pl-verdict-h">
@@ -68,6 +83,7 @@ export function Verdict({ q, pick, sec, record, today, headRef }: { q: LibQuesti
       <p className="small">
         {koDuration(sec)} 걸렸어요.{pick > 0 && ` ${against(sec, q.area.sec)}.`}
       </p>
+      {!ok && q.twin && <p className="small">숫자를 바꾼 문제라 정답이 책과 다를 수 있어요.</p>}
       {back && <p className="small">{back}.</p>}
     </div>
   );
@@ -131,21 +147,24 @@ function NoteForm({ qid, onClose }: { qid: string; onClose: () => void }) {
 }
 
 const REASONS = ['글자나 숫자가 달라요', '표나 그림이 이상해요'];
+/** nothing to compare with the book */
+const REASONS_TWIN = ['글자나 숫자가 이상해요', '표나 그림이 이상해요'];
 const REASONS_SOL = ['정답이 이상해요', '해설이 이상해요'];
 
 /** reports that were typed but not sent: a tap beside the sheet or the end of the time closes it */
 const drafts = new Map<string, { picked: string[]; text: string }>();
 
-function ReportForm({ qid, revealed, onClose }: { qid: string; revealed: boolean; onClose: () => void }) {
-  const [picked, setPicked] = useState<string[]>(() => drafts.get(qid)?.picked ?? []);
-  const [text, setText] = useState(() => drafts.get(qid)?.text ?? '');
-  useEffect(() => void drafts.set(qid, { picked, text }), [qid, picked, text]);
+function ReportForm({ q: { id: qid, twin }, revealed, onClose }: { q: LibQuestion; revealed: boolean; onClose: () => void }) {
+  const key = `${qid}/${twin ?? 0}`;
+  const [picked, setPicked] = useState<string[]>(() => drafts.get(key)?.picked ?? []);
+  const [text, setText] = useState(() => drafts.get(key)?.text ?? '');
+  useEffect(() => void drafts.set(key, { picked, text }), [key, picked, text]);
   const send = () => {
     const words = [picked.join(', '), text.trim()].filter(Boolean).join(': ');
     if (!words) return;
-    useStore.getState().addReport({ qid, text: words });
+    useStore.getState().addReport({ qid, text: words, ...(twin && { twin }) });
     void persistNow();
-    drafts.delete(qid);
+    drafts.delete(key);
     onClose();
     toast('적어 뒀어요. 설정에서 모아 볼 수 있어요.');
   };
@@ -161,7 +180,7 @@ function ReportForm({ qid, revealed, onClose }: { qid: string; revealed: boolean
         무엇이 잘못됐나요?
       </SheetHead>
       <div className="pl-reasons">
-        {[...REASONS, ...(revealed ? REASONS_SOL : [])].map((r) => {
+        {[...(twin ? REASONS_TWIN : REASONS), ...(revealed ? REASONS_SOL : [])].map((r) => {
           const on = picked.includes(r);
           return (
             <button key={r} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== r) : [...picked, r])}>
@@ -207,7 +226,7 @@ function Scans({ q, revealed, onClose }: { q: LibQuestion; revealed: boolean; on
           원본
         </SheetHead>
       </div>
-      <p className="small muted">누르면 크게 볼 수 있어요.</p>
+      <p className="small muted">{q.twin ? '책에 있는 문제예요. 숫자와 정답이 지금 보는 문제와 달라요.' : '누르면 크게 볼 수 있어요.'}</p>
       <PackId.Provider value={q.pack}>
         {part('문제', q.scan)}
         {revealed && part('해설', q.solScan)}
@@ -228,7 +247,7 @@ export function QuestionSheets({ q, open, revealed, onClose }: { q: LibQuestion;
         <NoteForm qid={q.id} onClose={onClose} />
       </Sheet>
       <Sheet open={open === 'report'} onClose={onClose} label="오류 신고">
-        <ReportForm qid={q.id} revealed={revealed} onClose={onClose} />
+        <ReportForm q={q} revealed={revealed} onClose={onClose} />
       </Sheet>
       {open === 'scan' && <Scans q={q} revealed={revealed} onClose={onClose} />}
     </>

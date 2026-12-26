@@ -7,6 +7,7 @@ import { EmptyState, ProgressBar } from '../../components/ui';
 import { koDuration } from '../../lib/platform';
 import { link } from '../../lib/router';
 import { useLibrary, type LibQuestion } from '../../pack/library';
+import { withNumbers } from '../../pack/twins';
 import type { TypeStat } from '../stats';
 import { accuracyWords, fixedWords, gist, paceWords, rowState, rowWords, type RowState } from './words';
 
@@ -112,7 +113,9 @@ const STATE: Record<RowState, { icon: IconName | null; label: string }> = {
 };
 
 /** One question in the list of a type. */
-export const QuestionRow = memo(function QuestionRow({ x, r, marked, today }: { x: LibQuestion; r?: QState; marked: boolean; today: DayKey }) {
+export const QuestionRow = memo(function QuestionRow({ x: printed, r, marked, today }: { x: LibQuestion; r?: QState; marked: boolean; today: DayKey }) {
+  // as the question page shows it: with the numbers it was last solved with
+  const x = withNumbers(printed, useLibrary((s) => s.twins), r?.twin) ?? printed;
   const state = rowState(r, today);
   const words = rowWords(x, r, today);
   const { icon, label } = STATE[state];

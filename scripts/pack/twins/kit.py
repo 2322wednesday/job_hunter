@@ -5,12 +5,16 @@ number in them is either computed (`nums`, `[[…]]`) or declared to stay (`keep
 function must give back the text of the book, so a wrong formula or a forgotten number shows at once.
 How to write one: docs/TWINS.md. Run: scripts/pack/twins/run.py. No question of a book may be quoted here.
 """
+import ast
 import copy
+import difflib
+import inspect
 import itertools
 import math
 import random
 import re
 import sys
+import textwrap
 from fractions import Fraction as F
 from math import comb, factorial, gcd, lcm, perm
 
@@ -19,7 +23,7 @@ from sums import equations
 __all__ = [
     'F', 'ODD', 'REST', 'Twin', 'about', 'above', 'approx', 'around', 'bottom', 'box', 'check', 'comb', 'dec', 'factorial', 'falling', 'frac', 'fracs', 'gcd', 'grid',
     'itertools', 'josa', 'larger', 'lcm', 'listed', 'math', 'moves', 'near', 'need', 'perm', 'plain', 'pct', 'ranks', 'rising', 'say', 'signed', 'skip', 'tab', 'texts', 'top',
-    'traps', 'twin', 'ul', 'way', 'whole',
+    'rounded', 'traps', 'twin', 'ul', 'way', 'whole',
 ]
 
 
@@ -78,6 +82,8 @@ class Draw:
         self.rng = rng
         self.values = []
         self.checks = 0
+        self.limits = set()  # what above() compares with
+        self.odds = 5  # how many statements can be the answer
 
     @property
     def base(self):
@@ -108,7 +114,7 @@ class Draw:
 
     def like(self, x, by=15):
         """r.like(8200): up to 15 % more or less, as round as in the book (8,200 → 7,900); r.like('20.0'): one decimal.
-        Also lists of such numbers, and lists of lists (a table); None stays None"""
+        Also lists of such numbers, and lists of lists (a table); None stays None, and 0 stays 0"""
         if isinstance(x, (list, tuple)):
             return [self.like(y, by) for y in x]
         if x is None:
@@ -119,7 +125,7 @@ class Draw:
 
     def other(self, x, by):
         v = exact(x)
-        if self.base:
+        if self.base or not v:
             return v
         step = grain(x, by)
         n = max(1, math.floor(abs(v) * by / 100 / step))
@@ -142,6 +148,7 @@ class Draw:
         """which statement (1, 2, …) is to be the answer of this version. Steer the numbers by it, since with `like` alone most
         statements stay true or false: odd = r.odd(3, 1, 5); limit = r(20, [15, 20]) if odd != 1 else …"""
         v = book if self.base else self.rng.choice([book, *others])
+        self.odds = len({book, *others})
         self.values.append(('odd', v))
         return v
 
@@ -201,6 +208,7 @@ def _clear(x, y, gap):
 def above(x, limit, gap=1):
     """x is `limit` or more (이상); `not above(…)` is 미만. New numbers when they are less than `gap` % apart: the learner has
     to see it with rounded numbers, too"""
+    NOW[0].limits.add(F(limit))
     if x != limit:
         _clear(x, limit, gap)
     return F(x) >= F(limit)
@@ -679,12 +687,15 @@ class Twin:
 
     Places of the choices change. In templates: [[right]] is the mark (①…⑤) of the right one, [[at(value)]] that of the
     choice with this value ('' when it is not there), [[places(lambda v: v > 10)]] those of all that pass a test,
-    [[mark(3)]] that of the third statement of the book.
+    [[mark(3)]] that of the third statement of the book, [[marks(2, 4)]] those of two of them in their order. These five names
+    must not be used for other things in the function. When the statements have letters, [[those]] are the right ones ("ㄱ, ㄷ").
     """
 
     def __init__(self, ans=None, choices=None, nums=None, *, let=None, terms=None, edit=None, stem=None, body=None, shared=None, sol=None, tip=None, same='', note=None, fix=None, new='', keep='', pictures='', only=None, tables=None, says=None, drop='', charts=None):
         frame = sys._getframe(1)
         self.env = {**frame.f_globals, **frame.f_locals}
+        if taken := {'right', 'at', 'places', *(('mark', 'marks') if says else ())} & {*frame.f_locals}:
+            raise Wrong(f'{sorted(taken)}: these names belong to the kit in templates, take others')
         self.ans, self.choices, self.let, self.terms, self.new, self.keep, self.same = ans, choices, let or {}, terms, new, keep, same
         self.note, self.fix, self.pictures, self.only = note, fix, pictures, only
         self.nums, self.edit = dict(nums or {}), dict(edit or {})
@@ -696,7 +707,7 @@ class Twin:
 
 # ---------------------------------------------------------------- from a twin to a question
 MARKS = '①②③④⑤'
-_PLAIN = '0123456789' + MARKS
+_PLAIN = '0123456789' + MARKS + 'ㄱㄴㄷㄹㅁㅂㅅㅇ'
 _HIDDEN = ''.join(chr(0xE000 + i) for i in range(len(_PLAIN)))
 HIDE, BACK = str.maketrans(_PLAIN, _HIDDEN), str.maketrans(_HIDDEN, _PLAIN)
 SOURCE = re.compile(r'\s*※?\s*\(?(?:자료 ?)?출처')
@@ -754,6 +765,8 @@ class Problems(list):
 
 TIME = re.compile(r'\s?(?:(?:[∼~～-]\s?\d+)?\s?(?:년|월|분기|학기|반기|주차|차 연도))')
 CHOSEN = re.compile(r'(?:해|연도|시기|분기|달|월)(?:는|은|가|이|도)|가장|번째|최대|최소|처음')
+RESULT = re.compile(r'\s?(?:년|월|분기|개월|개년)\s?(?:연속|동안|간|뿐|만(?=\s|이)|이다|이므로|이고|으로|에만|과 \d|, \d)')
+COUNTED = re.compile(r'\s?(?:개|명|번(?!째)|곳|가지|년|월|분기|위|종|회|배)')
 
 
 def spread(key):
@@ -800,32 +813,8 @@ def total_like(label):
     return bool(re.fullmatch(r'(?:합계|전체|총계|총합|합|계|소계|총.{0,8}|전체.{0,6})', re.sub(r'\(.*?\)|\s', '', SUPER.sub('', label))))
 
 
-def adds_up(table):
-    """rows and columns that hold the sum of the others: {('row', 3), ('column', 5)}; what is a sum in the book has to stay one"""
-    text = lambda c: SUPER.sub('', _text(c).translate(BACK))
-    rows = [[value_of(NUMBER.search(text(c))[0]) if _CELL.fullmatch(text(c)) else None for c in r] for r in table['rows']]
-    labels = [text(r[0]) if r else '' for r in table['rows']]
-    out = set()
-    wide = {len(r) for r in rows}
-    if len(wide) > 1 or len(rows) < 1:
-        return out
-    near_ = lambda total, rest: rest and abs(total - sum(rest)) <= F(1, 2) * len(rest) * F(1, 10 ** max((decimals(v) or 0) for v in (total, *rest)))
-    for i, t in enumerate(labels):
-        if len(rows) > 2 and total_like(t):
-            cols = [j for j in range(len(rows[0])) if rows[i][j] is not None and all(r[j] is not None for r in rows)]
-            if cols and all(near_(rows[i][j], [r[j] for k, r in enumerate(rows) if k != i]) for j in cols):
-                out.add(('row', i))
-    head = table.get('head') or []
-    if len(head) == 1 and len(head[0]) == len(rows[0]):
-        for j, t in enumerate(map(_text, head[0])):
-            if len(rows[0]) > 3 and total_like(t) and all(r[j] is not None and all(v is not None for k, v in enumerate(r) if k) for r in rows):
-                if all(near_(r[j], [v for k, v in enumerate(r) if k and k != j]) for r in rows):
-                    out.add(('column', j))
-    return out
-
-
-def spread_cells(rows):
-    """a table without merged cells: their text stands in every place they cover"""
+def spread_cells(rows, once=False):
+    """a table without merged cells: their text stands in every place they cover; `once`: numbers only in the first of them"""
     out = [[] for _ in rows]
     for i, r in enumerate(rows):
         j = 0
@@ -833,10 +822,81 @@ def spread_cells(rows):
             while j < len(out[i]) and out[i][j] is not None:
                 j += 1
             wide, high = (c.get('cs') or 1, c.get('rs') or 1) if isinstance(c, dict) else (1, 1)
-            for row in out[i : i + high]:
+            for k, row in enumerate(out[i : i + high]):
                 row += [None] * (j + wide - len(row))
-                row[j : j + wide] = [_text(c)] * wide
+                row[j : j + wide] = [_text(c)] * wide if not once or value_in(_text(c)) is None else [_text(c) if not k else ''] + [''] * (wide - 1)
     return [[c or '' for c in r] for r in out]
+
+
+def value_in(cell):
+    """the value of a cell with one number, with its sign; a dash is 0; None: words or nothing"""
+    t = SUPER.sub('', cell.translate(BACK)).strip()
+    if t in ('-', '−', '–', '―'):
+        return F(0)
+    m = NUMBER.search(t)
+    return value_of(m[0]) * (-1 if re.search(r'[−\-△▼]\s*$', t[: m.start()]) else 1) if m and _CELL.fullmatch(t) else None
+
+
+SHARES = re.compile(r'%|비중|비율|구성비|점유율')
+
+
+def adds_up(table):
+    """what adds up in a table and has to go on doing so: {('row', 3, (0, 1, 2), 4): (sure, off)}: in column 4, row 3 is the
+    sum of the rows 0–2; `sure` when it is called a total; `off`: by how much, where the book has rounded values. Rows or
+    columns ('shares of row' …) that make 100 %"""
+    rows = spread_cells(table['rows'], once=True)
+    wide = max((len(r) for r in rows), default=0)
+    if not wide or any(len(r) != wide for r in rows):
+        return {}
+    head = [r for r in spread_cells(table.get('head') or []) if len(r) == wide]
+    values = [[value_in(c) for c in r] for r in rows]
+    label = next((j for j in range(wide) if any(v[j] is not None and rows[i][j].strip(' -−–―') for i, v in enumerate(values)) and j), 1)  # the first column with values
+    shares = SHARES.search(' '.join([table.get('title') or '', table.get('unit') or '', *(c for r in head for c in r), *(c for r in rows for c in r)]))
+    digits = max((len(m[0].partition('.')[2]) for r in rows for c in r[label:] for m in NUMBER.finditer(c.translate(BACK))), default=0)
+    slack = lambda parts: F(len(parts), 2 * 10**digits)
+    off = lambda total, parts: abs(total - sum(parts))
+    out = {}
+    lines = [
+        ('row', [v[label:] for v in values], [r[:label] for r in rows]),
+        ('column', [[v[j] for v in values] for j in range(label, wide)], [[r[j] for r in head] for j in range(label, wide)]),
+    ]
+    for kind, vectors, names in lines:
+        shift = 0 if kind == 'row' else label
+        total = [any(map(total_like, n)) for n in names]
+        for i, v in enumerate(vectors):
+            rest = [k for k in range(len(vectors)) if k != i]
+            blocks = {tuple(rest), tuple(k for k in rest if not total[k]), tuple(k for k in rest if total[k])}
+            blocks |= {tuple(range(k, i)) for k in range(i - 1)} | {tuple(range(i + 1, k)) for k in range(i + 3, len(vectors) + 1)}
+            best = []
+            for b in sorted((b for b in blocks if len(b) > 1), key=lambda b: (-len(b), b)):
+                at = [p for p, x in enumerate(v) if x is not None and all(vectors[k][p] is not None for k in b) and sum(vectors[k][p] != 0 for k in b) > 1]
+                holds = {p: d for p in at if (d := off(v[p], [vectors[k][p] for k in b])) <= (slack(b) if total[i] else 0)}
+                sure = total[i] and 3 * len(holds) >= len(at)
+                if len(holds) > len(best) and (sure or not shares and len(holds) == len(at) and sum(abs(v[p]) >= 10 for p in holds) > 1):
+                    best = {(kind, i + shift, tuple(k + shift for k in b), p + (label if kind == 'row' else 0)): (sure, d) for p, d in holds.items()}
+            out.update(best)
+        if shares:
+            found = {}
+            for i, v in enumerate(vectors):
+                parts = [p for p, x in enumerate(v) if x is not None and not any(map(total_like, lines[kind == 'row'][2][p]))]
+                if len(parts) > 2 and all(v[p] >= 0 for p in parts) and (d := off(100, [v[p] for p in parts])) <= slack(parts):
+                    found[f'shares of {kind}', i + shift, tuple(p + (label if kind == 'row' else 0) for p in parts), None] = d
+            out |= {k: (len(found) > 1 or len(vectors) == 1, d) for k, d in found.items()}  # one of many: may be by chance
+    return out
+
+
+def lost(before, after):
+    """[(what no longer adds up, is it sure)]"""
+    span = lambda b: f'{b[0] + 1}–{b[-1] + 1}' if len(b) > 1 and b[-1] - b[0] == len(b) - 1 else ', '.join(str(k + 1) for k in b)
+    gone = {}
+    for (kind, i, b, p), (sure, off) in before.items():
+        if after.get((kind, i, b, p), (0, 10**9))[1] > (10**6 if off or kind.startswith('shares') else 0):  # shares may be rounded
+            gone.setdefault((kind, i, b, sure), []).append(p)
+    for (kind, i, b, sure), at in gone.items():
+        if kind.startswith('shares'):
+            yield f'the {kind} {i + 1} make 100 in the book, but not here', sure
+        else:
+            yield f"{kind} {i + 1} is the sum of the {kind}s {span(b)} in the book, but not here (in {'column' if kind == 'row' else 'row'} {span(at)})", sure
 
 
 def chart(img, own=None):
@@ -897,6 +957,21 @@ def by_truth(s, truth):
     return re.sub(r'\{([^{}|]*)\|([^{}|]*)\}', lambda m: m[1] if truth else m[2], s)
 
 
+WRONG = re.compile(r'옳지 (?:않|못)|틀린|틀렸|틀리다|맞지 않|적절하지 않|올바르지 않|거짓|\((?:×|X|x)\)|(?<![A-Za-z])N$')
+RIGHT = re.compile(r'(?:옳은|맞는|올바른|적절한)(?! 것)|옳다|맞다|적절하다|올바르다|\((?:○|O|o)\)|(?<![A-Za-z])Y$')
+LIMIT = re.compile(rf'({NUM})\s*(?:%p|%|[가-힣]{{0,4}})\s*(?:이상|이하|미만|초과|[을를] 넘)')
+
+
+def written_down(fn):
+    """statements whose truth is True or False in the program: then nothing tests it"""
+    try:
+        tree = ast.parse(textwrap.dedent(inspect.getsource(fn)))
+    except (OSError, TypeError, SyntaxError):
+        return []
+    said = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'say' and len(n.args) > 1]
+    return [f'{ast.unparse(n.args[0])[:40]}…' for n in said if isinstance(n.args[1], ast.Constant)]
+
+
 def sets_of(right, letters, sizes, place, rng):
     """five sets of letters with `right` among them, about as large as those of the book; no letter in all or none of them"""
     every = [c for k in range(1, letters + 1) for c in itertools.combinations(range(letters), k)]
@@ -922,8 +997,10 @@ def sets_of(right, letters, sizes, place, rng):
 class Maker:
     """puts the values of one twin into the texts of its question"""
 
-    def __init__(self, q, shared, spec, tw, base, problems):
-        self.q, self.tw, self.base, self.problems = q, tw, base, problems
+    def __init__(self, q, shared, spec, tw, base, problems, hints=None):
+        self.q, self.tw, self.base, self.problems, self.hints = q, tw, base, problems, Problems() if hints is None else hints
+        self.rows, self.moved, self.gone = {}, set(), set()  # rows with numbers, those that change, numbers that are no longer there
+        self.letters = None  # the marks of the statements when the choices are sets of them: ㄱ, ㄷ
         self.book = {'stem': q['stem'], 'body': q.get('body'), 'shared': shared, 'sol': q['sol'], 'tip': q.get('tip')}
         self.nums = [(Key(k), v) for k, v in tw.nums.items()]
         words = _words(spec['keep']) + _words(tw.keep)
@@ -932,7 +1009,7 @@ class Maker:
         self.years = 'years' in words
         self.keep = [(Key(x), None) for k in words if k != 'years' for x in spread(k)]
         self.edits = {k: 0 for k in tw.edit}
-        self.kept = {}
+        self.kept, self.kept_in = {}, {}
         self.spec = spec
         self.charts, self.lenient, self.texts, self.where, self.doubt = 0, False, [], '', []
         self.own = set(tw.charts)
@@ -953,14 +1030,22 @@ class Maker:
                 b['alt'] = b.get('alt', '').translate(HIDE)
         for no, (t, rows) in enumerate(zip(tables_of(blocks), given), self.first_table[part] + 1):
             before = adds_up(t)
+            for r, row in enumerate(t['rows'], 1):
+                if sum(value_in(_text(c)) is not None for c in row) > 1 or len(row) < 3 and any(value_in(_text(c)) is not None for c in row):
+                    self.rows[no, r] = _text(row[0]).translate(BACK)
             if rows is not None:
                 if len(rows) != len(t['rows']):
                     raise Wrong(f"table {no} has {len(t['rows'])} rows, {len(rows)} are given (None = the row stays)")
                 for r, (row, new) in enumerate(zip(t['rows'], rows)):
                     if new is not None:
+                        was = [_text(c) for c in row]
                         self.row(row, list(new), f'table {no}, row {r + 1}')
-                if before - adds_up(t):
-                    self.problems.add(f'table {no}: {before - adds_up(t)} is the sum of the others in the book, but not here')
+                        for a, b in zip(was, (_text(c).translate(BACK) for c in row)):
+                            if a != b:
+                                self.moved.add((no, r + 1))
+                                self.gone |= {tidy(m[0]) for m in NUMBER.finditer(a)}
+                for what, sure in lost(before, adds_up(t)):
+                    (self.problems if sure else self.hints).add(f'table {no}: {what}')
             self.lenient = True
             for r in [*(t.get('head') or []), *t['rows']]:
                 for i, c in enumerate(r):
@@ -1031,8 +1116,12 @@ class Maker:
         """(texts of the choices, right one 1-based) of a question about statements"""
         says, book = self.tw.says, [c.get('t') for c in self.q['choices']]
         truths = [x.truth for x in says]
+        for i, x in enumerate(says, 1):
+            for m in LIMIT.finditer(fill(x.text, self.tw.env, True).translate(BACK)):
+                v = value_of(m[1])
+                if not {v, v / 100, 1 / v if v else 0} & NOW[0].limits:
+                    self.hints.add(f"statement {i} says '{m[0]}', and nothing is compared with {m[1]}: above(value, limit) with the limit of the text")
         a = self.q['answer'] - 1
-        self.letters = None
         if all(LETTERS.fullmatch(t or '') for t in book):
             used = sorted({x for t in book for x in re.split(', ?', t)})
             lists = [b for b in self.lists([*(self.book['shared'] or []), *(self.book['body'] or [])]) if {i.get('m', '').strip('.) ') for i in b['items']} >= set(used)]
@@ -1049,13 +1138,13 @@ class Maker:
                     self.problems.add(f"with the numbers of the book {', '.join(x for x, t in zip(self.letters, truths) if t) or 'none'} would be true; the answer of the book is {book[a]!r}")
                     ask = True
                 self.spec['ask'] = ask
-                self.right, self.order = set(sets[a]), list(range(len(says)))
+                self.right, self.order, self.those, self.spec['those'] = set(sets[a]), list(range(len(says))), book[a], book[a]
                 return book, a + 1
             right = tuple(i for i, t in enumerate(truths) if t == self.spec['ask'])
             if not right or len(right) == len(says) and all(len(x) < len(says) for x in sets):
                 raise Skip(f'{len(right)} of the statements fit')
             five = sets_of(right, len(says), [len(x) for x in sets], place, rng)
-            self.right, self.order = set(right), list(range(len(says)))
+            self.right, self.order, self.those = set(right), list(range(len(says))), ', '.join(self.letters[i] for i in right)
             return [', '.join(self.letters[i] for i in x) for x in five], five.index(right) + 1
         if len(says) != len(book):
             raise Wrong(f'{len(book)} statements in the book, {len(says)} in says=[…]')
@@ -1091,8 +1180,11 @@ class Maker:
 
     def why(self, i):
         x = self.tw.says[i]
-        parts = [x.why] if isinstance(x.why, str) else list(x.why)
-        return [by_truth(t, x.truth) for t in parts]
+        parts = [by_truth(t, x.truth) for t in ([x.why] if isinstance(x.why, str) else x.why)]
+        said = fill(' '.join(parts), self.tw.env, True).translate(BACK).strip()
+        if m := (WRONG if x.truth else RIGHT).search(WRONG.sub('', said) if not x.truth else said):
+            self.problems.add(f"statement {i + 1} is {'true' if x.truth else 'false'}, but its explanation says {m[0]!r}: {{옳은|옳지 않은}}")
+        return parts
 
     def told(self, own):
         """the solution, put together from the explanations in the way of the book: first the answer, then the others under
@@ -1115,7 +1207,7 @@ class Maker:
             hit = '(정답)' in dumps(book[full[0]])
             items = [entry(i) for i in self.order]
             if hit and not self.letters:
-                items = [{**e, 't': e['t'] + '(정답)'} if i in self.right else e for i, e in zip(self.order, items)]
+                items = [{**e, 't': e['t'].removesuffix('(정답)') + ('(정답)' if i in self.right else '')} for i, e in zip(self.order, items)]
             out[full[0]] = ul_(items)
             return out
         head = [b for b in book if b['k'] == 'p' and re.fullmatch(r'\*\*.*\*\*', b['t'].strip())]
@@ -1141,7 +1233,7 @@ class Maker:
         if not found and self.lenient:
             return lit
         if not found and self.years and '.' not in lit and ',' not in lit and TIME.match(s, m.end()):
-            if self.where.startswith(('sol', 'tip')) and (sentence := next(x for x in re.finditer(r'[^.]*(?:\.\d[^.]*)*(?:\.|$)', s) if x.end() >= m.end())) and CHOSEN.search(sentence[0]):
+            if self.where.startswith(('sol', 'tip')) and self.chosen(s, m):
                 self.doubt.append((s[max(0, m.start() - 24) : m.start()] + '⟪' + lit + '⟫' + s[m.end() : m.end() + 14]).translate(BACK))
             return lit
         if not found:
@@ -1158,13 +1250,22 @@ class Maker:
         if len(found) > 1:
             self.problems.add(f'keys {found[0][0].text!r} and {found[1][0].text!r} both mean the same number')
         if v is None:
-            self.kept.setdefault(key.text, []).append((s[max(0, m.start() - 8) : m.start()] + '⟪' + lit + '⟫' + s[m.end() : m.end() + 6]).translate(BACK))
+            where = (s[max(0, m.start() - 8) : m.start()] + '⟪' + lit + '⟫' + s[m.end() : m.end() + 6]).translate(BACK)
+            self.kept.setdefault(key.text, []).append(where)
+            self.kept_in.setdefault((tidy(lit), self.where.startswith(('sol', 'tip')), bool(COUNTED.match(s, m.end()))), where)
             return lit
         key.units.add(unit(s[m.end() :], maths))
         t = like(lit, v, maths)
         if self.base and t != lit:
             self.problems.add(f'key {key.text!r}: {lit} in the book, but the value is {t}')
         return t
+
+    @staticmethod
+    def chosen(s, m):
+        """is the year (month, …) at m what a comparison comes to? "가장 많은 해는 2021년", not "2021년에는 A가 가장 많다"."""
+        start, end = next(x for x in re.finditer(r'[^.]*(?:\.\d[^.]*)*(?:\.|$)', s) if x.end() >= m.end()).span()
+        when = re.match(r'\s?(?:년|월|분기|학기|반기)(?:에|의|까지|부터|[과와]|\s?대비|\s?이후|\s?이전|\s[가-힣])', s[m.end() :])
+        return bool(RESULT.match(s, m.end()) or CHOSEN.search(s, start, m.start() if when else end))
 
     @staticmethod
     def loose(t):
@@ -1183,6 +1284,8 @@ class Maker:
         s = fill(s, self.tw.env, self.base)
         if path.startswith(('sol', 'tip')) and ((m := CHOICE.search(s)) or any(re.search(rf'[{MARKS}]\s*{re.escape(t)}', s) for t in self.texts if t)):
             self.problems.add(f"{path} speaks of the place of a choice ({(m[0] if m else s[:30]).translate(BACK)}), and places change: write [[right]], [[at(value)]] or [[places(test)]] there (see class Twin; only=… when it is 'the only one that …')")
+        if path.startswith(('sol', 'tip')) and self.letters:
+            s = self.sets(s)
         out, i = '', 0
         while m := SCAN.search(s, i):
             out += s[i : m.start()]
@@ -1201,6 +1304,19 @@ class Maker:
             if not self.base and t != m[0]:
                 s = s[:i] + particle(s[i:], t)
         return (out + s[i:]).translate(BACK)
+
+    def sets(self, s):
+        """the letters that a solution names in its sentences: "따라서 옳은 것은 ㄱ, ㄷ이다" gets those of this version"""
+        one = f"[{''.join(self.letters)}]"
+
+        def put(m):
+            if re.sub(r'\s?[,·]\s?', ', ', m[0]) == self.spec['those'] and (len(m[0]) > 1 or m[0] > 'z'):
+                return m[0] if self.base else self.those.translate(HIDE)
+            if m[0] > 'z':
+                self.hints.add(f'the text speaks of {m[0]}: does it hold in every version, whichever statements are right? …{s[max(0, m.start() - 16) : m.end() + 16].translate(BACK)}…  Letters of this version: [[those]], [[mark(1)]]')
+            return m[0]
+
+        return re.sub(rf'(?<![A-Za-zㄱ-ㅎ$\\]){one}(?:\s?[,·]\s?{one})*(?![A-Za-zㄱ-ㅎ])', put, s)
 
     def series(self, blocks):
         """the framed row of numbers of a series question"""
@@ -1298,6 +1414,7 @@ class Maker:
         self.pictures = {b['id']: dumps(b['data']) for b in self.images([*(self.book['shared'] or []), *(self.book['body'] or [])]) if b.get('data')}
         self.texts, answer = self.five(place, rng) if tw.says is None else self.statements(place, rng)
         tw.env['mark'] = lambda i: self.mark(i - 1).strip('.) ')
+        tw.env['marks'] = lambda *which: ', '.join(sorted(tw.env['mark'](i) for i in which))
         values = list(self.texts) if isinstance(tw.ans, str) or tw.says is not None else [self.read(t) for t in self.texts]
         if tw.only and [i for i, v in enumerate(values) if tw.only(v)] != [answer - 1]:
             if self.base:
@@ -1306,6 +1423,8 @@ class Maker:
                 raise Skip('only=…')
         same_ = lambda a, b: a == (b if isinstance(b, str) else tuple(map(exact, b)) if isinstance(b, tuple) else exact(b))
         tw.env['right'] = MARKS[answer - 1]
+        if self.letters:
+            tw.env['those'] = self.those
         tw.env['at'] = lambda v: next((MARKS[i] for i, x in enumerate(values) if same_(x, v)), '')
         tw.env['places'] = lambda test: ', '.join(MARKS[i] for i, x in enumerate(values) if test(x))
         out = {name: self.part(name) for name in self.book}
@@ -1380,10 +1499,14 @@ class Maker:
         digits = [len(tidy(m[0]).partition('.')[2]) if '\\' not in m[0] else 0 for m in slots]
         values = tuple(exact(rounded(v.x, d if v.digits is None else v.digits)) if isinstance(v, Rounded) else exact(v) for v, d in zip(values, digits))
 
+        if self.base:  # −4 %: the function may give −4, or 4 when all choices stand behind a minus sign
+            self.spec['signed'] = [v < 0 and bool(re.search(r'(?:^|[^\d)}\s])?[−-]$', right[: m.start()])) for m, v in zip(slots, values)]
+        signed_ = self.spec['signed']
+
         def write(vs, need_=None):
             out, i = '', 0
             for j, (m, v) in enumerate(zip(slots, vs)):
-                out += right[i : m.start()]
+                out += right[i : m.start() - signed_[j]]
                 maths = is_maths(right, m.start())
                 if '\\' in m[0]:
                     t = self.commas(frac(v), m[0])
@@ -1409,7 +1532,7 @@ class Maker:
         even = len({tuple(s) for s in shape}) == 1
         wide = [max(decimals(r[j]) or 0 for r in rows) if even or '.' in slots[j][0] and slots[j][0].endswith('0') else 0 for j in range(len(slots))]
         list_ = [write(r, wide) for r in rows]
-        firsts = [value_of(NUMBER.search(t)[0]) if NUMBER.search(t) and '\\' not in t else None for t in book]
+        firsts = [(-1 if signed_[0] and re.match(r'\s*[−-]', t) else 1) * value_of(NUMBER.search(t)[0]) if NUMBER.search(t) and '\\' not in t else None for t in book]
         at = rows.index(tuple(values))
         if None not in firsts and all(a > b for a, b in zip(firsts, firsts[1:])):
             list_, at = list_[::-1], 4 - at
@@ -1432,6 +1555,20 @@ def difference(book, got):
             i = next((i for i, (c, d) in enumerate(zip(x, y)) if c != d), min(len(x), len(y)))
             return f'{p} book: …{x[max(0, i - 15) : i + 25]!r} twin: …{y[max(0, i - 15) : i + 25]!r}'
     return 'The blocks differ in kind or number.'
+
+
+def differences(book, got, most=12):
+    """all places where two versions of a part differ, word by word"""
+    a, b = [], []
+    walk(book, lambda s, p: a.append(s) or s)
+    walk(got, lambda s, p: b.append(s) or s)
+    if len(a) != len(b):
+        return [f'{len(a)} texts → {len(b)} texts: {" / ".join(t for t in b if t not in a)[:400]!r} instead of {" / ".join(t for t in a if t not in b)[:400]!r}']
+    out = []
+    for x, y in zip(a, b):
+        x, y = x.split(' '), y.split(' ')
+        out += [f"{' '.join(x[max(0, i - 1) : j])!r} → {' '.join(y[max(0, k - 1) : l])!r}" for op, i, j, k, l in difflib.SequenceMatcher(None, x, y, False).get_opcodes() if op != 'equal']
+    return out[:most] + [f'… {len(out) - most} more'] * (len(out) > most)
 
 
 def sums(version, let):
@@ -1458,14 +1595,23 @@ class One:
     def book(self, tw, checks):
         """with the numbers of the book it has to be the question of the book"""
         q, problems, warnings, facts = self.q, self.problems, self.warnings, self.facts
-        self.maker = maker = Maker(q, self.shared, self.spec, tw, True, problems)
+        self.maker = maker = Maker(q, self.shared, self.spec, tw, True, problems, warnings)
         self.base = base = maker.make(0, random.Random(0))
         facts['kept'] = maker.kept
+        self.moved, self.gone = set(), set()
+        if tw.says and (down := written_down(self.spec['fn'])):
+            problems.add(f'the truth of {down} is written down: work it out from the numbers')
+        # what the solution says and the question does not is a result
+        asked = set()
+        walk([base.get(k) for k in ('stem', 'body', 'shared') if base.get(k)] + [t for t in base['choices'] if t], lambda s, p: asked.update(tidy(m[0]) for m in NUMBER.finditer(s)) or s)
+        for (lit, told, counted), where in maker.kept_in.items() if DATA[0] else ():
+            if told and lit not in asked and lit not in ('100', '1000', '1,000') and (counted or value_of(lit) > 12 and lit not in ('60', '24', '365')):
+                warnings.add(f'keep {lit}: it stands only in the solution (…{where}…), so it is a result: should it be worked out?')
         for t in maker.doubt:
             warnings.add(f'does this year depend on the numbers? …{t}…  Then [[plain(…)]]')
         self.says, self.told = tw.says, tw.says is not None
         if tw.new:
-            facts['changes'] = '; '.join(difference(maker.book[k], base.get(k)) for k in maker.book if base.get(k) != maker.book[k]) or 'nothing'
+            facts['changes'] = '; '.join(d for k in maker.book if base.get(k) != maker.book[k] for d in differences(maker.book[k], base.get(k))) or 'nothing'
         if not checks and tw.terms is None and not self.told:
             problems.add('no check(): confirm the answer in another way')
         book_sums = sums(base, tw.let)
@@ -1474,7 +1620,8 @@ class One:
             if not ok:
                 warnings.add(f'this sum does not hold with the numbers of the book (misread, or a slip): {t}')
         facts['sums'] = sum(self.good)
-        names = set(re.findall(r'(?<![\\A-Za-z{])([a-z])(?![A-Za-z{])', ' '.join(re.findall(r'\$[^$]*=[^$]*\$', dumps(base['sol']).replace('\\\\', '\\')))))
+        names = set()
+        walk(base['sol'], lambda s, p: names.update(x for t in s.split('$')[1::2] if '=' in t for x in re.findall(r'(?<![\\A-Za-z])([a-z])(?![A-Za-z])', re.sub(r'\\[a-zA-Z]+(?:\{[^{}\d]*\})?', ' ', t))) or s)
         if names - set(tw.let):
             warnings.add(f"unknowns {' '.join(sorted(names - set(tw.let)))} in the solution: let={{…}} gives their values, so that its equations can be checked")
         # where the right choice should stand
@@ -1484,22 +1631,30 @@ class One:
         self.turns = [frozenset(maker.right)] if self.told else []  # which statements were the answer
 
     def attempt(self, tw, k, rng):
+        if self.told and not self.maker.letters and (n := sum(x.truth == self.spec['ask'] for x in tw.says)) != 1:
+            raise Skip(f'{n} statements fit instead of one')
         mine = Problems()
-        m = Maker(self.q, self.shared, self.spec, tw, False, mine)
+        m = Maker(self.q, self.shared, self.spec, tw, False, mine, self.warnings)
         return tw, mine, m.make(self.order[k % 5], rng), m
 
     def fresh(self, got):
         """an answer that was not there yet"""
         _, _, v, m = got
-        return v['choices'][v['answer'] - 1] not in self.answers if not self.told else frozenset(m.right) not in self.turns[-(3 if m.letters else 4) :]
+        if not self.told:
+            return v['choices'][v['answer'] - 1] not in self.answers
+        return frozenset(m.right) not in self.turns[-min(3 if m.letters else 4, max(1, NOW[0].odds - 1)) :]
 
     def add(self, k, values, got):
         tw, mine, v, m = got
         problems, warnings = self.problems, self.warnings
         if self.told:
             self.turns.append(frozenset(m.right))
+        self.moved |= m.moved
+        self.gone |= m.gone
         for p in mine:
             problems.add(f'version {k + 1}: {p}')
+        signs = re.compile(r'[−+-]\s?[−-]\s?\d')
+        walk({x: v[x] for x in v if x not in ('answer', 'choices')}, lambda s, p: signs.search(s) and not signs.search(dumps(self.base)) and problems.add(f'version {k + 1}: two signs in a row: …{s[max(0, signs.search(s).start() - 12) :][:30]}…') or s)
         if len(set(v['choices'])) != 5:
             problems.add(f"version {k + 1}: the choices are not five different ones: {v['choices']}")
         elif not self.told and not isinstance(tw.ans, str) and len({repr(Maker.read(t)) for t in v['choices']}) != 5:
@@ -1515,6 +1670,16 @@ class One:
 
     def finish(self, n):
         q, versions, problems, warnings, turns, few = self.q, self.versions, self.problems, self.warnings, self.turns, self.spec['few']
+        if versions and self.maker.rows:
+            still = {}
+            for no, r in sorted(set(self.maker.rows) - self.moved):
+                still.setdefault(no, []).append(r)
+            for no, rows in still.items():
+                all_ = [r for n, r in self.maker.rows if n == no]
+                warnings.add(f'table {no} keeps the numbers of the book in every version' if rows == all_ else f"table {no}: row {', '.join(f'{r} ({self.maker.rows[no, r]})' for r in rows[:6])} keeps the numbers of the book in every version")
+            for (lit, told, _), where in self.maker.kept_in.items():
+                if lit in self.gone and (told or len(lit) > 2):
+                    warnings.add(f'keep {lit}: the table shows this number in the book, but no longer in the versions (…{where}…)')
         if self.told:
             self.facts['answers'] = [''.join(self.maker.mark(i).strip('.) ') for i in sorted(x)) for x in turns[1:]]
             if versions and len(set(turns[1:])) < 3 and not few:

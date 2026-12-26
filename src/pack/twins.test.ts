@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import sample from '../content/sample.json';
 import own from '../content/sample.twins.json';
 import { richErrors } from '../lib/rich';
-import type { Question } from '../types/question';
+import type { Block, Question } from '../types/question';
 import { PackError } from './format';
-import { decodeTwins, isTwinStart, keepUsed, keyOf, packTwins, shelfOf, twinKeys, twinsAfter, withNumbers, type TwinFile, type TwinText } from './twins';
+import { decodeTwins, gist, isTwinStart, keepUsed, keyOf, packTwins, shelfOf, twinKeys, twinsAfter, withNumbers, type TwinFile, type TwinText } from './twins';
 
 const text = (a: number, p = '은', more: Partial<TwinText> = {}): TwinText => ({
   stem: `사과 ${a}개를 3명이 나누면 몇 개인가? (단, ${a}${p} 3의 배수이다.)`,
@@ -46,6 +46,12 @@ describe('versions with other numbers', () => {
     expect(withNumbers(printed, twins, 5)).toBeUndefined();
     expect(withNumbers({ ...printed, id: 'x-2' }, twins, 7)).toBeUndefined();
     expect(withNumbers(printed, twins, 7)).toBe(withNumbers(printed, twins, 7)); // no new object for every render
+  });
+  it('have the same answer when a statement comes again with another limit', () => {
+    const say = (n: number, way: string) => `2024년 도서관 이용자 수는 전년보다 ${n}% ${way}하였다.`;
+    expect(gist(say(20, '이상 증가'))).toBe(gist(say(7.5, '미만 감소')));
+    expect(gist(say(20, '이상 증가'))).not.toBe(gist('2024년 박물관 이용자 수는 전년보다 20% 이상 증가하였다.'));
+    expect([gist('1,250원'), gist('ㄱ, ㄷ'), gist('화요일')]).toEqual(['1,250원', 'ㄱ, ㄷ', '화요일']); // short ones as they are
   });
   it('take turns', () => {
     expect(twinKeys(twins, 'x-1')).toEqual([7, 8, 9, 4]); // as they were given, whatever their words
@@ -113,24 +119,28 @@ describe('the file', () => {
 describe('the versions of the sample questions', () => {
   const file = decodeTwins(bytes(own));
   const twins = new Map(Object.entries(file.questions));
+  /** as the app shows it, with the table that it shares with others */
+  const printed = (id: string) => {
+    const q = sample.questions.find((x) => x.id === id) as unknown as Question;
+    return { ...q, shared: q.group ? (sample.groups as unknown as Record<string, Block[]>)[q.group] : undefined };
+  };
   it('are all other questions than the printed one, and readable', () => {
     for (const id of twins.keys()) {
-      const q = sample.questions.find((x) => x.id === id) as unknown as Question;
-      const seen = new Set([JSON.stringify([q.stem, q.body])]);
+      const q = printed(id);
+      const seen = new Set([JSON.stringify([q.shared, q.stem, q.body])]);
       for (const k of twinKeys(twins, id)) {
         const v = withNumbers(q, twins, k)!;
         const words = v.choices.map((c) => ('t' in c ? c.t : ''));
         expect(new Set(words).size).toBe(5);
         for (const t of [v.stem, ...words]) expect(richErrors(t), t).toEqual([]);
-        seen.add(JSON.stringify([v.stem, v.body]));
+        seen.add(JSON.stringify([v.shared, v.stem, v.body]));
       }
       expect(seen.size, id).toBe(1 + twinKeys(twins, id).length);
     }
   });
   it('never have the same answer twice in a row', () => {
     for (const id of twins.keys()) {
-      const q = sample.questions.find((x) => x.id === id) as unknown as Question;
-      const answers = twinKeys(twins, id).map((k) => withNumbers(q, twins, k)!).map((v) => JSON.stringify(v.choices[v.answer - 1]));
+      const answers = twinKeys(twins, id).map((k) => withNumbers(printed(id), twins, k)!).map((v) => gist(JSON.stringify(v.choices[v.answer - 1])));
       answers.forEach((a, i) => expect(a, id).not.toBe(answers.at(i - 1)));
     }
   });

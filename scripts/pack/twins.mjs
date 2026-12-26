@@ -12,7 +12,7 @@ import { isDeepStrictEqual, parseArgs, promisify } from 'node:util';
 import path from 'node:path';
 import { richErrors } from '../../src/lib/rich.ts';
 import { blockImages, blockTexts, decodePack } from '../../src/pack/format.ts';
-import { decodeTwins, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
+import { decodeTwins, gist, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
 import { blockLines, checkBlocks, DATA, readJson, ROOT } from './raw.mjs';
 
 const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { sample: { type: 'boolean' }, find: { type: 'boolean' }, in: { type: 'string' } } });
@@ -63,7 +63,7 @@ function inTurn(answers) {
   walk([], 0);
   return best;
 }
-const answersOf = (versions) => versions.map((v) => v.choices[v.answer - 1]);
+const answersOf = (versions) => versions.map((v) => gist(v.choices[v.answer - 1]));
 const onTable = Map.groupBy(made, ([id, versions]) => versions[0].joint ?? id);
 
 const problems = [];
@@ -107,14 +107,25 @@ if (problems.length) {
   process.exit(1);
 }
 
-const old = existsSync(target) ? readJson(target) : null;
+/** the file that is replaced */
+const before = () => {
+  if (!existsSync(target)) return null;
+  try {
+    return readJson(target);
+  } catch {
+    console.error(`${target} is damaged: take it from git again (git checkout), so that the version goes on from there`);
+    process.exit(1);
+  }
+};
+const old = before();
 const title = '숫자 바꾼 수리 문제';
 // one question a line: changes can be read
 const rows = Object.entries(questions).map(([id, forms]) => `${JSON.stringify(id)}:${JSON.stringify(forms)}`);
 const fileOf = (version) => Buffer.from(`${JSON.stringify({ format: 'jobhunter.twins.v1', id: TWINS_ID, version, title }).slice(0, -1)},"questions":{\n${rows.join(',\n')}\n}}\n`);
 // byte by byte: the index below tells the phone size and checksum of the file that lies in the folder
 const same = old && fileOf(old.version).equals(readFileSync(target));
-const version = same ? old.version : (old?.version ?? 0) + 1;
+// the phone takes only higher versions, also when the file itself was lost
+const version = same ? old.version : Math.max(old?.version ?? 0, index.twins?.[0]?.version ?? 0) + 1;
 const bytes = fileOf(version);
 decodeTwins(new Uint8Array(bytes).buffer); // never write what the phone would refuse
 if (!same) writeFileSync(target, bytes);

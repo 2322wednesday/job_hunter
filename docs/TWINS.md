@@ -11,8 +11,9 @@ numbers, 8 versions per question (6 of a question with statements about a table)
   repository. The example below was written for this page.
 - `node scripts/pack/twins.mjs` checks the versions like a pack, packs them into `pack-data/packs/twins.json` and lists the
   file in `pack-data/index.json`; the app shows them when a question comes up again (SPEC, section 4).
-- `scripts/pack/twins/sample.py` does the same for questions of the app's own sample: twelve more examples. After a change:
-  `node scripts/pack/twins.mjs --sample`. The kit has tests: `python3 scripts/pack/twins/test_kit.py`.
+- `scripts/pack/twins/sample.py` does the same for the questions of the app's own sample: seventeen more examples, five of them
+  about tables. After a change: `node scripts/pack/twins.mjs --sample`. The kit has tests: `python3
+  scripts/pack/twins/test_kit.py` and `test_tables.py`; `npm test` runs them, too.
 - A version is known by a number made from its words. Change a function, and its versions are new ones; an answer that was
   given to an old one stays with the old one.
 
@@ -70,6 +71,8 @@ def _(r):
 - At least 6 different answers in 8 versions; `few='…'` in `@twin` when that is impossible (days of the week).
 
 ## Putting them into the text
+
+The names `right`, `at`, `places`, `mark` and `marks` belong to the kit in templates: do not use them for other things.
 
 `nums` maps a number **of the book** to its new value, in all parts (question, table, solution, tip):
 
@@ -154,14 +157,18 @@ The numbers of the table change, and with them everything that is said about it.
 ```python
 @twin('xx-demo-02', keep='years')
 def _(r):
-    odd = r.odd(3, 1, 2, 4, 5)                                     # which statement is to be the wrong one this time
+    odd = r.odd(3, 1, 2)                                           # which statement is to be the wrong one this time
     old = r.like([1200, 800, 1500], 15)                            # up to 15 % more or less, as round as in the book
-    new = [r(1380, 1050, 1600, 10), r(1000, 700, 1250, 10), r(1440, 1200, 1700, 10)]
-    names, limit = ['가', '나', '다'], r(20, [15, 20, 25, 30])
-    less = [i for i in range(3) if not larger(new[i], old[i], 2)]  # too close for the reader: drawn again
+    first = r(1380, 1050, 1700, 10)                                # 가 센터 in 2024
+    last = first + r(60, 30, 200, 10) * (1 if odd == 3 else -1)    # 다 센터: ahead of 가 only when 3 is to be wrong
+    limit = r(20, [15, 20, 25, 30])
+    rate = limit + r(5, [3, 5, 8, 10]) * (-1 if odd == 2 else 1)   # 나 센터: below the limit only when 2 is to be wrong
+    new = [first, old[1] * (1 + pct(rate)), last]
+    need(whole(new[1]), rate > 0)
+    names, less = ['가', '나', '다'], [i for i in range(3) if not larger(new[i], old[i], 2)]   # too close to see: drawn again
+    most = top(new, 2)
+    need(less, most == (2 if odd == 3 else 0))
     n = r.claim(len(less), 1, 2, 3, true=odd != 1)                 # what statement 1 says: right, or on purpose wrong
-    rate, most = F(new[1] - old[1], old[1]) * 100, top(new, 2)
-    need(less, rate > 5)
     return Twin(
         tables=[list(zip(old, new))],                              # rows of the first table, labels left out
         says=[
@@ -178,8 +185,10 @@ def _(r):
 
 **Tables.** `tables=[…]` holds the numbers of all tables and charts of the question in order (`shared`, then `body`): a list of
 rows for each, without the labels; `None` for a table, a row or a number that stays. Labels, years and notes stay. A total is
-computed (`sum`), never drawn; the kit reports a row or column that adds up in the book and no longer does. Work with the
-values as they are printed: a value that the reader sees as 23.7 is `F('23.7')` in every formula.
+computed (`sum`), never drawn; the kit reports a row or column that adds up in the book (also a subtotal, or shares that make
+100) and no longer does. Work with the values as they are printed: a value that the reader sees as 23.7 is `F('23.7')` in every
+formula. A dash and a 0 stay what they are (`r.like(0)` is 0): the reader takes them for "nothing", and so do the statements.
+A cell that the question leaves blank (`(   )`, A, B) stays blank; its value appears in the solution only.
 
 **Charts** are pictures in the book. When their numbers change, the app draws them (docs in `src/lib/chart.ts`): nothing to
 do but to give the numbers. Look at the pictures (`run.py pictures`) all the same. What only the picture says goes into
@@ -189,28 +198,36 @@ do but to give the numbers. Look at the pictures (`run.py pictures`) all the sam
 puts the solution together in the way of the book (the answer first and the others under **오답 체크**, or all in order).
 
 - `truth` is worked out from the numbers, never written down. Exactly one statement must fit the question ("옳지 않은 것"), and
-  not the same one in every version: at least three different ones in six versions. `r.like` alone rarely does that. Steer:
-  `odd = r.odd(book, …)` draws which one it is to be, and the numbers or limits are drawn so that this one tips over.
+  not the same one in every version: at least three different ones in six versions, better four or five. `r.like` alone rarely
+  does that. Steer: `odd = r.odd(book, …)` draws which one it is to be (first the one of the book, then those that can be it),
+  and the numbers, limits and claims are drawn so that this one tips over **and the others do not**, as in the example. A
+  function that only draws and hopes takes seconds instead of milliseconds and always finds the same easy statement.
 - Three ways to tip a statement: another limit (`20% 이상` → `25% 이상`), another claim (`r.claim(d, d + 60, true=odd != 2)`:
   what the text says about a value, true or not), other numbers in the table (the rank changes). Keep the wrong claims near the
   truth and typical: the wrong base, the other year, 감소 instead of 증가.
 - `why` is one text for both cases: `{이상|미만}이므로 {옳은|옳지 않은} 설명이다` shows the first word when the statement is true. Where
   the way of explaining differs, build the text with Python. It has to prove the point with the numbers of this version, also
-  when the book proves it with a trick that no longer works.
+  when the book proves it with a trick that no longer works. Names, years and words like 가장 or 유일 in it depend on the numbers,
+  too: `[[names[most]]]`, not 다 센터. (The kit knows only that 옳은/옳지 않은, O/X and Y/N have to fit.)
+- The kit adds "(정답)" to the right one where the book does; leave it out.
 - When the solution of the book says nothing about a statement, write the short sentence that is missing and add `silent=True`.
 - Statements with letters (ㄱ, ㄴ, ㄷ or a, b, c in a box, choices like "ㄱ, ㄷ") work in the same way; there any number of them may
-  fit, and the kit makes the five sets.
-- `[[mark(3)]]` is the mark of the third statement of the book, for a tip that speaks of it.
+  fit, and the kit makes the five sets. "따라서 옳은 것은 ㄱ, ㄷ이다" in the solution of the book gets the letters of the version by
+  itself; in a text of your own they are `[[those]]`.
+- `[[mark(3)]]` is the mark of the third statement of the book, for a tip that speaks of it, `[[marks(2, 4)]]` those of two, in the
+  order in which they stand now.
 
 **Comparing** throws numbers away that are too close, so that rounding in the head leads to the right answer:
 `above(x, 20, gap)` 이상, `not above(…)` 미만, `larger(a, b)`, `top(row)`, `bottom(row)`, `ranks(row)` (places, largest first),
 `moves(row)` → `'+−+'`, `rising`, `falling`, `way(old, new)` → 증가/감소. `gap` is in percent; for a rate that must be
 calculated take 2 to 5. `about(x, 1)` writes `= 25` or `≒ 22.6`. A statement that is true with exactly equal values ("20% 이상",
-the rate is 20%) is only right when the book does the same.
+the rate is 20%) is only right when the book does the same. Compare with the limit that the text shows: for "TV의 3배 이상"
+`above(F(ac) / tv, 3)`, not `above(ac, 3 * tv)`; the kit looks for the 3.
 
 **Values that are read or calculated** ("몇 %인가?") are ordinary questions with `ans`, `near(…)` and `check(…)`, plus `tables=`.
 Build the table from the answer, so that the result is as round as in the book. For the first year in which something happens,
-`check` by going on year by year.
+`check` by going on year by year. An answer below zero ("−4%") is given as it is, −4; when every choice of the book stands behind
+a minus sign, the number behind it will do, too.
 
 **Two questions on one table** are written together, and get the same table in every version:
 
@@ -232,6 +249,19 @@ the source of real statistics is replaced by the kit; if the text itself says "�
 Not the same formula again. Put the answer back into the story, or try all possibilities (`range`, `itertools`) as above.
 For probabilities count the cases. `check` stops the kit with an error, `need` only draws again. A long search comes after
 the `need` lines.
+
+## Hints
+
+A line with `!` is no mistake, but each one wants an answer: change the function, or know why it is right.
+
+- `keep 1,204: the table shows this number in the book …`: a number that stays, although its cell changes. Nearly always a mistake.
+- `keep 3: it stands only in the solution …`: what the question does not say is a result ("3개", "2년 연속"), and results change.
+- `does this year depend on the numbers?`: the year of a comparison ("가장 많은 해는 2021년") has to be computed.
+- `table 1: row 2 keeps the numbers of the book`: fine for a price list, not for a series that everything else is about.
+- `statement 2 says '20% 이상', and nothing is compared with 20`: the text and the test have different limits, or the test does
+  without `above`, which keeps values away from the limit.
+- `statement 4 never changes`: fine for one or two of five.
+- `~ differs from the book: …` lists every word that `new='…'` lets pass. Nothing else than the misprint may stand there.
 
 ## What the kit cannot see
 

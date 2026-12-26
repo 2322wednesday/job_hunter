@@ -225,7 +225,7 @@ class Kit(unittest.TestCase):
 
     def test_a_sum_has_to_stay_one(self):
         (_, problems, *_), _ = self.both(lambda r: shop(r, 0 if r.base else 10))
-        self.assertTrue(any('is the sum of the others in the book' in p for p in problems), problems)
+        self.assertTrue(any('row 4 is the sum of the rows 1–3 in the book' in p for p in problems), problems)
 
     def test_charts(self):
         img = {'k': 'img', 'id': 'f1', 'alt': '막대그래프: 달마다의 방문자 수(명)', 'title': '[방문자 수]', 'data': {'k': 'table', 'head': [['', '1월', '2월', '3월']], 'rows': [['방문자', '120', '150', '90']]}}

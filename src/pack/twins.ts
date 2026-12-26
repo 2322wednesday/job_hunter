@@ -100,6 +100,13 @@ export function twinsAfter(twins: Twins, qid: string, last: number | undefined):
   return [...can.filter((x) => x.turn > was), ...can.filter((x) => x.turn <= was)].map((x) => x.key);
 }
 
+/**
+ * An answer as it stays in the memory. Of a statement that is what it says, not its numbers and directions: "…는 전년보다
+ * 20% 이상 증가하였다" with 25% is the same answer again.
+ */
+export const gist = (answer: string): string =>
+  (answer.match(/[가-힣]/g) ?? []).length < 12 ? answer : answer.replace(/\d+(?:[,.]\d+)*/g, '#').replace(/증가|감소|이상|이하|미만|초과|많|적|높|낮|크|작/g, '~');
+
 type Kept = Record<string, TwinForm[]>;
 
 /** All versions on the phone: those of the file and those kept from earlier ones. */

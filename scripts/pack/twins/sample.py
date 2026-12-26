@@ -194,6 +194,185 @@ def _(r):
     )
 
 
+@twin('sample-gsat-data-01', 'sample-gsat-data-02', keep='years')
+def _(r):
+    odd = r.odd(4, 1, 2, 3, 5)
+    names = '가나다라마'
+    p = [r(n, [8, 10, 12, 14, 15, 16, 18, 20, 22, 25, 28, 30]) for n in (15, 25, 10, 15, 20)]
+    goal = r(20, [15, 20, 25, 30])
+    low = r.some([2, 3], range(5))  # the two centers below the goal in 2024
+    old = [r(n, max(400, n - 400), n + 500, 100) for n in (1200, 800, 1500, 600, 900)]
+    slow = r(25, [10, 15, 20, 25, 30, 40])
+    fast = slow + r(0, [0, 5, 10] if odd == 4 else [5, 10, 20])
+    rate = {1: slow, 3: fast} if odd == 4 else {1: fast, 3: slow}  # 나 grows by more boxes, but not by a higher rate
+    new = [o * (1 + pct(rate[i])) if i in rate else r(b, o * 3 // 4, o * 3 // 2, 10) for i, (b, o) in enumerate(zip([1250, 1000, 1440, 750, 960], old))]
+    need(odd != 4 or new[1] - old[1] > new[3] - old[3], new[1] - old[1] != new[3] - old[3])
+    p2 = []
+    for i, b in enumerate([20, 22, 15, 12, 25]):  # shares that make whole boxes
+        fits = [n for n in range(8, 38) if new[i] * n % 100 == 0 and abs(n - p[i]) >= 2 and (goal - 9 < n < goal - 1 if i in low else n == goal or goal + 1 < n < goal + 7)]
+        need(fits)
+        p2.append(r(b, fits))
+    green, green2 = [a * pct(b) for a, b in zip(old, p)], [a * pct(b) for a, b in zip(new, p2)]
+    fell = [i for i in range(5) if not larger(new[i], old[i], 2)]
+    up = [i for i in range(5) if p2[i] > p[i]]
+    G, G2 = sum(green), sum(green2)
+    grown = F(100 * (G2 - G), G)
+    limits = [n for n in range(10, 65, 5) if whole(G * pct(n)) and 1 <= abs(grown - n) <= 8 and (grown < n) == (odd == 5)]
+    need(1 <= len(fell) <= 3, 2 <= len(up) <= 4, limits)
+    limit = r(25, limits)
+    n = r.claim(len(fell), 1, 2, 3, true=odd != 1)
+    best = r.claim(top(p, 5), *ranks(p)[1:3], true=odd != 2)
+    m = r.claim(len(up), len(up) - 1, len(up) + 1, true=odd != 3)
+    need(1 <= m <= 4)
+    count = ['', '한', '두', '세', '네']
+    said = lambda of: ', '.join(names[i] for i in of)
+    quarter = lambda i: r'$\frac{%d}{%d}$' % (F(new[i] - old[i], old[i]).numerator, F(new[i] - old[i], old[i]).denominator)
+    table = [[old[i], green[i], new[i], green2[i]] for i in range(5)] + [[sum(old), G, sum(new), G2]]
+
+    more = [new[i] * pct(goal) - green2[i] for i in sorted(low)]
+    a, b = sorted(low)
+    x, trap = sum(more), sum(new) * pct(goal) - G2
+    above_ = [i for i in range(5) if p2[i] > goal]
+    need(whole(*more, trap), min(more) >= 10, trap >= 10, above_, len({*more, x, trap}) == 4)
+    check(sum(max(0, -(-new[i] * goal // 100) - green2[i]) for i in range(5)) == x)
+    return Twin(
+        tables=[table],
+        says=[
+            say('2024년 출고량이 전년보다 줄어든 센터는 [[count[n]]] 곳이다.', n == len(fell),
+                '출고량이 전년보다 적은 곳은 [[", ".join(f"{old[i]:,}상자에서 {int(new[i]):,}상자로 줄어든 {names[i]} 센터" for i in fell)]][["뿐이" if len(fell) == 1 else f"의 {count[len(fell)]} 곳이"]]므로 {옳은|옳지 않은} 설명이다.'),
+            say('2023년 친환경 포장 비율이 가장 높은 센터는 [[names[best]]] 센터이다.', best == top(p, 5), '2023년 친환경 포장 비율은 [[names[top(p)]]] 센터가 [[max(p)]]%로 가장 높으므로 {옳은|옳지 않은} 설명이다.'),
+            say('2024년 친환경 포장 비율이 전년보다 높아진 센터는 [[count[m]]] 곳이다.', m == len(up), '2024년 친환경 포장 비율이 전년보다 높아진 곳은 [[said(up)]]의 [[count[len(up)]]] 곳이므로 {옳은|옳지 않은} 설명이다.'),
+            say('2024년 출고량의 전년 대비 증가율은 나 센터가 라 센터보다 높다.', rate[1] > rate[3],
+                '나 센터의 출고량 증가율은 ([[new[1]]] − [[old[1]]]) ÷ [[old[1]]] × 100 = [[rate[1]]]%이고, 라 센터는 ([[new[3]]] − [[old[3]]]) ÷ [[old[3]]] × 100 = [[rate[3]]]%이다. '
+                + ('두 센터의 증가율이 같으므로' if rate[1] == rate[3] else '[["나" if rate[1] > rate[3] else "라"]] 센터가 더 높으므로') + ' {옳은|옳지 않은} 설명이다.'),
+            say('2024년 친환경 포장 물량의 합계는 전년보다 [[limit]]% 이상 늘었다.', above(grown, limit, 3),
+                '[[G]]상자의 [[limit]]%는 [[G * pct(limit)]]상자이므로 [[G * (1 + pct(limit))]]상자 이상이면 [[limit]]% 이상 늘어난 것이다. 2024년 합계는 [[G2]]상자이므로 {옳은|옳지 않은} 설명이다.'),
+        ],
+        sol=[ODD, '**오답 체크**', REST, '센터별 친환경 포장 비율은 다음과 같다.', tab([['2023년', *(f'[[p[{i}]]]%' for i in range(5))], ['2024년', *(f'[[p2[{i}]]]%' for i in range(5))]], head=['센터', *names])],
+        tip='증가율은 늘어난 양이 아니라, 늘어난 양을 처음 값으로 나눈 값으로 견준다. 늘어난 [[new[1] - old[1]]]은 [[old[1]]]의 [[quarter(1)]], [[new[3] - old[3]]]은 [[old[3]]]의 [[quarter(3)]]이다.',
+    ), Twin(
+        x,
+        near(trap, more[0], more[1], x + 12, x + 30, x - 12, G2 * pct(goal) - x, must=2, lo=1),
+        {'20% 이상': goal},
+        tables=[table],
+        sol=[
+            '2024년 친환경 포장 비율이 [[goal]]%보다 낮은 센터는 [[names[a]]] 센터([[p2[a]]]%)와 [[names[b]]] 센터([[p2[b]]]%)이다. 두 곳만 친환경 포장 물량을 늘리면 된다.',
+            ul(*(f'[[names[{i}]]] 센터: [[new[{i}]]] × [[pct(goal)]] = [[new[{i}] * pct(goal)]]상자가 필요하므로 [[new[{i}] * pct(goal)]] − [[green2[{i}]]] = [[new[{i}] * pct(goal) - green2[{i}]]]상자를 늘린다.' for i in (a, b))),
+            '따라서 최소 [[more[0]]] + [[more[1]]] = **[[x]]상자** 늘어야 한다.',
+            '**오답 체크**',
+            traps((trap, '합계로만 계산하면 [[sum(new)]] × [[pct(goal)]] − [[G2]] = [[trap]]상자가 나온다. 그러나 이미 [[goal]]%를 넘은 [[said(above_)]] 센터의 남는 물량으로 다른 센터의 모자란 물량을 채울 수는 없다.'),
+                  (more[0], '[[more[0]]]상자는 [[names[a]]] 센터에서만 늘려야 하는 양이다.')),
+        ],
+    )
+
+
+@twin('sample-gsat-data-03')
+def _(r):
+    a = r(3, 2, 9)
+    xs = r([2, 4, 5, 10], [[2, 4, 5, 10], [2, 3, 4, 6], [2, 3, 6, 12], [3, 4, 6, 12], [2, 5, 10, 20], [3, 5, 6, 15], [2, 4, 8, 16]])
+    b = r(60, 24, 240, 4)
+    cost = lambda x, a, b: a * x + F(b, x)
+    y = [cost(x, a, b) for x in xs]
+    u, v = xs[:2]
+    need(whole(*y), b > 3 * a, min(y) >= 10)
+    one = [(k, (y[0] - k * u) * u) for k in range(1, 13) if k != a]  # fit the first row only
+    two = [(k, (y[1] - k * v) * v) for k in range(1, 13) if k != a]  # fit the second row only
+    ok = lambda k, m, x: m >= 10 and whole(cost(x, k, m)) and m != b
+    one, two = [t for t in one if ok(*t, v)], [t for t in two if ok(*t, u)]
+    one, two = (sorted(sorted(t, key=lambda k: abs(k[0] - a))[:2]) for t in (one, two))
+    if r.base:
+        one, two = [(2, 64), (6, 48)], [(4, 44), (5, 28)]
+    need(len(one) == len(two) == 2, len({k for k, _ in one + two}) == 4)
+    check([(k, m) for k in range(1, 60) for m in range(1, 900) if all(cost(x, k, m) == z for x, z in zip(xs, y))] == [(a, b)])
+    first, second = (lambda t: cost(u, *t) == y[0]), (lambda t: cost(v, *t) == y[1])
+    return Twin(
+        (a, b),
+        near(*one, *two, must=4),
+        tables=[[[x, z] for x, z in zip(xs, y)]],
+        let={'a': a, 'b': b},
+        sol=[
+            '표에서 계산하기 쉬운 두 값을 골라 식에 넣는다.',
+            ul(*(f'로봇이 [[xs[{i}]]]대일 때: $[[xs[{i}]]]a+\\frac{{b}}{{[[xs[{i}]]]}}=[[y[{i}]]]$ → $[[xs[{i}]**2]]a+b=[[xs[{i}] * y[{i}]]]$' for i in (0, 1))),
+            '두 식을 빼면 $[[v * v - u * u]]a=[[v * y[1] - u * y[0]]]$이므로 $a=[[a]]$이고, $b=[[u * y[0]]]-[[u * u * a]]=[[b]]$이다.',
+            '나머지 값도 맞는지 확인하면 [[xs[2]]]대일 때 [[a * xs[2]]] + [[F(b, xs[2])]] = [[y[2]]], [[xs[3]]]대일 때 [[a * xs[3]]] + [[F(b, xs[3])]] = [[y[3]]]으로 표와 같다.',
+            '**오답 체크**',
+            {'k': 'list', 'items': [
+                {'m': '[[places(lambda t: first(t) and not second(t))]]', 't': '[[u]]대일 때는 [[y[0]]]이 나오지만 [[v]]대일 때 각각 [[cost(v, *one[0])]], [[cost(v, *one[1])]]이 되어 표와 다르다.'},
+                {'m': '[[places(lambda t: second(t) and not first(t))]]', 't': '[[v]]대일 때는 [[y[1]]]이 나오지만 [[u]]대일 때 각각 [[cost(u, *two[0])]], [[cost(u, *two[1])]]가 되어 표와 다르다.'},
+            ]},
+        ],
+        tip='식을 풀지 말고 선택지를 넣어 보아도 된다. [[u]]대일 때 [[y[0]]]이 되는 것은 [[places(first)]]이고, 그중 [[v]]대일 때 [[y[1]]]이 되는 것은 [[right]]뿐이다.',
+    )
+
+
+@twin('sample-skct-dread-01', keep='2024년')
+def _(r):
+    """which of the four are right changes from version to version"""
+    fit = r.odd('ㄴㄷ', 'ㄱㄴ', 'ㄱㄷ', 'ㄱㄹ', 'ㄴㄹ', 'ㄷㄹ')
+    names = ['가람', '나루', '다온', '라온', '마루']
+    it = [n + ('가' if n in ('나루', '마루') else '이') for n in names]
+    docks = [r(n, max(40, n - 40), n + 40, 10) for n in (120, 80, 150, 60, 90)]
+    bikes = [r(b, n * 12 // 100 * 100, n * 18, 100) for b, n in zip((1800, 1000, 2400, 900, 1500), docks)]
+    rides = [n * r(t, [3, F('3.6'), 4, F('4.5'), 5, F('5.2'), 6, F('6.5')]) for n, t in zip(bikes, (5, 6, 4, 4, F('5.2')))]
+    few = r(3, [3, 4])
+    people = [r(n, sorted({b // few, b // (few + 1), b * 20 // (few * 20 + 10), b * 21 // (few * 200) * 10, b * 23 // (few * 200) * 10})) for n, b in zip((600, 250, 800, 300, 520), bikes)]
+    per, use, have = ([F(a, b) for a, b in zip(x, y)] for x, y in ((bikes, docks), (rides, bikes), (bikes, people)))
+    less = [i for i in range(5) if have[i] < few]
+    need(all(n % 10 == 0 for n in people), len(set(people)) == 5, 1 <= len(less) <= 3, all(x == few or abs(x - few) * 100 >= few * 3 for x in have))
+    A, B, total = top(per, 2), top(use, 5), sum(rides)
+    big, busy = r.claim(A, *ranks(per)[1:3], book=1, true='ㄱ' in fit), r.claim(B, *ranks(use)[1:3], true='ㄴ' in fit)
+    n = r.claim(len(less), len(less) + 1, len(less) - 1, true='ㄷ' in fit)
+    share = F(rides[2] * 100, total)
+    limits = [x for x in range(10, 50, 5) if whole(total * pct(x)) and 1 < abs(share - x) < 9 and (share >= x) == ('ㄹ' in fit)]
+    need(1 <= n <= 4, limits)
+    limit = r(30, limits)
+    count = ['', '한', '두', '세', '네']
+    each = lambda v, unit: ', '.join(f"{name} {'' if whole(x * 10) else '약 '}{plain(x) if whole(x) else dec(rounded(x, 1), 1)}{unit}" for name, x in zip(names, v))
+    d = less[0]
+    return Twin(
+        tables=[[list(row) for row in zip(docks, bikes, rides, people)]],
+        says=[
+            say('대여소 한 곳당 자전거 수가 가장 많은 도시는 [[names[big]]]이다.', big == A,
+                '{(○)|(×)} 대여소 한 곳당 자전거는 [[it[big]]] [[bikes[big]]] ÷ [[docks[big]]] [[about(per[big], 1)]]대' + ('로 가장 많다.' if big == A else '이고, [[it[A]]] [[bikes[A]]] ÷ [[docks[A]]] [[about(per[A], 1)]]대로 더 많다.')),
+            say('자전거 한 대당 하루 평균 대여 건수가 가장 많은 도시는 [[names[busy]]]이다.', busy == B, '{(○)|(×)} 자전거 한 대당 하루 대여 건수는 [[each(use, "건")]]으로 [[it[B]]] 가장 많다.'),
+            say('인구 천 명당 자전거 수가 [[few]]대보다 적은 도시는 [[count[n]]] 곳이다.', n == len(less),
+                '{(○)|(×)} 인구 천 명당 자전거는 [[each(have, "대")]]이다. [[few]]대보다 적은 도시는 [[", ".join(names[i] for i in less)]]' + ('' if len(less) == 1 else '의') + ' [[count[len(less)]]] 곳이다.'),
+            say('다섯 도시의 하루 평균 대여 건수 합계에서 다온이 차지하는 비중은 [[limit]]% 이상이다.', above(share, limit, 3),
+                '{(○)|(×)} 다섯 도시의 하루 평균 대여 건수는 모두 [[total]]건이고 그 [[limit]]%는 [[total * pct(limit)]]건이다. 다온은 [[rides[2]]]건이므로 [[limit]]%{ 이상이다|보다 적다}.'),
+        ],
+        tip='[[mark(3).rstrip(".")]]은 나누지 않고 인구 × [[few]][["과" if few == 3 else "와"]] 자전거 수를 견준다. [[names[d]]][["는" if d in (1, 4) else "은"]] [[people[d]]] × [[few]] = [[people[d] * few]]으로 [[bikes[d]]]보다 크므로 [[few]]대보다 적다는 것을 바로 알 수 있다.',
+    )
+
+
+@twin('sample-skct-dcalc-01', keep='2023년 2024년 1인당')
+def _(r):
+    x = r(25, [5, 8, 10, 12, 15, 16, 20, 24, 25, 28, 30, 32, 35, 40])
+    n = [r(k, max(10, k - 15), k + 15, 5) for k in (20, 50, 40, 25)]
+    n2 = [r(b, max(10, k - 15), k + 15, 5) for b, k in zip((25, 60, 40, 20), n)]
+    c = [r(k, k - 16, k + 20, 2) for k in (60, 84, 40, 40)]
+    c2 = [r(b, k, k + 14, 2) for b, k in zip((64, 90, 50), c)]
+    T = sum(a * b for a, b in zip(n, c))
+    T2 = T * (1 + pct(x))
+    last = F(T2 - sum(a * b for a, b in zip(n2, c2)), n2[3])
+    need(whole(last), c[3] - 4 <= last <= c[3] + 20, n != n2, T % 100 == 0)
+    c2.append(last)
+    wrong = F(100 * (T2 - T), T2)  # from the total of 2024
+    flat = F(100 * (sum(c2) - sum(c)), sum(c))
+    check(T + T * pct(x) == sum(b for a, b in zip(n2, c2) for _ in range(a)))
+    teams = ['기획팀', '개발팀', '영업팀', '지원팀']
+    return Twin(
+        x,
+        near(*([wrong] if whole(wrong) else []), x - 3, x + 3, x - 5, x + 5, x - 10, x + 7, *([flat] if whole(flat) else []), must=int(whole(wrong)), lo=1),
+        tables=[[[a, b, a2, b2] for a, b, a2, b2 in zip(n, c, n2, c2)]],
+        sol=[
+            '팀별 교육비는 직원 수 × 1인당 교육비로 구한다.',
+            tab([*([teams[i], f'[[n[{i}]]] × [[c[{i}]]] = [[n[{i}] * c[{i}]]]', f'[[n2[{i}]]] × [[c2[{i}]]] = [[n2[{i}] * c2[{i}]]]'] for i in range(4)), [{'t': '합계', 'h': True}, '[[T]]', '[[T2]]']], head=['팀', '2023년(만 원)', '2024년(만 원)']),
+            '따라서 교육비 총액의 증가율은 ([[T2]] − [[T]]) ÷ [[T]] × 100 = **[[x]]%**이다.',
+            *(['**오답 체크**', traps((wrong, '늘어난 [[T2 - T]]만 원을 2024년 총액 [[T2]]만 원으로 나눈 값이다. 증가율은 이전 해의 값으로 나누어야 한다.'))] if whole(wrong) else []),
+        ],
+    )
+
+
 @twin('sample-skct-seq1-01')
 def _(r):
     q = r(F(3, 2), [F(3, 2), F(4, 3), F(5, 2), F(5, 3), F(2, 3), F(3, 4), F(3, 5), F(5, 4)])

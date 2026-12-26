@@ -58,16 +58,21 @@ def _(r):
 
 ## Drawing numbers
 
-- `r(book, from, to, step)` or `r(book, [list])`; `r.some(book_list, pool)` different ones out of a pool; `r.mixed(list)`
-  another order. All are exact: whole numbers, `F(3, 5)`, or `'0.6'` as text, never floats. `pct(20)` is 1/5.
+- `r(book, from, to, step)` or `r(book, [list])` (numbers, decimals as text, words); `r.some(book_list, pool)` different ones
+  out of a pool; `r.mixed(list)` another order. All are exact: whole numbers, `F(3, 5)`, or `'0.6'` as text, never floats: divide
+  with `F(a, b)`, since `a / b` of two whole numbers is a float. `pct(20)` is 1/5, `int(round(x, -1))` rounds to tens.
 - Draw what the author of the question chose, and compute the rest. It is often easier to draw the **answer** and to work
   back to the given values (above: `men` is drawn, `more` computed), because then the results are whole.
 - `need(…)` throws unfit numbers away. Everything the text or the solution **claims** has to be in it: whole results where
   the book has whole ones, "A is faster than B", the case that applies, which one is larger, what is rounded up, that a
-  person is counted once. Ask of every sentence: is it still true?
+  person is counted once. Ask of every sentence: is it still true? (All conditions of one `need` are worked out before the first
+  is looked at; one that fails without another belongs into a second `need`.)
 - Sizes stay like in the book and in life (no 3,000-person team, no 400 km/h bicycle, no salt water of 70%). It must not
   become harder: the same number of digits, the same kind of fraction, results as round as those of the book.
 - Two different quantities must not get the same value when the reader could mix them up.
+- A wrong way must not lead to the right choice: half of the calculation, the row above or below, the month before, the second
+  largest instead of the third, a number that is printed beside the blank. In the book they do not, so test it:
+  `need(ans not in (half, first))`, `need(all(rounded(rate(i), 1) != ans for i in others))`.
 - At least 6 different answers in 8 versions; `few='…'` in `@twin` when that is impossible (days of the week).
 
 ## Putting them into the text
@@ -84,7 +89,8 @@ The names `right`, `at`, `places`, `mark` and `marks` belong to the kit in templ
 | `'2/5'` | a whole `\frac{2}{5}`: a value `F(…)` is reduced, a pair `(a, b)` is written as it stands |
 
 - Values take the look of the number they replace (thousands separator, decimals). `approx(x)` rounds to the decimals of the
-  book, `approx(x, 1)` to one. Particles after a number (은/는, 이/가, 을/를, 과/와, 으로/로, 이라고/라고) follow the new number.
+  book, `approx(x, 1)` to one. Particles after a number, a mark (②가, ③이) or a `[[name]]` (은/는, 이/가, 을/를, 과/와, 으로/로,
+  이라고/라고, 이라는/라는, 이었/였) follow what is written there now; behind a bracket, `josa(value, '은')`.
 - One number, two meanings: 20% and 20분 need two keys. If both really are the same quantity, say `same='20'`. Equal numbers
   without a unit (`= 6` twice, for two things) are the most frequent mistake: give them longer keys or write the sentence as
   a template.
@@ -95,7 +101,7 @@ The names `right`, `at`, `places`, `mark` and `marks` belong to the kit in templ
 A **template** replaces a part where mapping is unclear, or where the sentence itself depends on the numbers:
 
 - `sol=['… [[a + b]]명 …', …]` the whole solution; `sol={2: '…'}` only block 2 (0 is the first); also `stem=`, `body=`,
-  `tip=`. `edit={'words of the book': 'other words [[x]]'}` replaces a phrase everywhere.
+  `tip=`. `edit={'words of the book': 'other words [[x]]'}` replaces a phrase everywhere, also in the labels of a table.
 - `[[expression]]` is worked out in the function: numbers get separators, `F` becomes a fraction (`[[dec(x)]]` a decimal,
   `[[frac(a, b)]]` an unreduced fraction, `[[signed(x)]]` +3 or −2, `[[plain(x)]]` no separator, `[[approx(x, 1)]]`).
   Numbers outside `[[…]]` follow `nums` and `keep`.
@@ -130,7 +136,7 @@ rule with another answer, and that it does not become flat or negative where the
 - `near(…, lo=0, hi=100)`: limits, for a share.
 - `near(a, b, …, must=2)`: the first two are always among the choices, because the solution speaks of them.
 - Look at the choices of the book and make the same kind: a wrong value must be possible (no half persons, nothing below 0).
-- Order and the place of the right answer are handled by the kit.
+- Order and the place of the right answer are handled by the kit, and their number: as many as in the book.
 - The places of the choices change. Where the solution names one ("정답은 ③번", "④를 고르기 쉽다"), write a template with
   `[[right]]`, `[[at(value)]]` or `[[places(lambda v: v > 10)]]`. When it picks the answer because it is the only multiple of 7
   among the choices, give `only=lambda v: v % 7 == 0`, so that this stays true.
@@ -194,6 +200,32 @@ A cell that the question leaves blank (`(   )`, A, B) stays blank; its value app
 do but to give the numbers. Look at the pictures (`run.py pictures`) all the same. What only the picture says goes into
 `charts={'f3m': {'title': '2015년'}}`. A picture without known numbers cannot change; when the question needs its numbers, `skip`.
 
+**Charts as choices** ("바르게 나타낸 그래프는?"). The choices of the book are five pictures; the app draws those of a version:
+
+```python
+    ups = [rounded(F(b - a, a) * 100, 1) for a, b in zip(v, v[1:])]     # as they stand in the right chart
+    …
+    return Twin(ups, graphs(turned, swapped, other_base, one_off, …, kind='bar', x=['2월', '3월', '4월'], unit='(단위: %)', digits=1), tables=[[v]], …)
+```
+
+- `ans` and each wrong chart are the values from left to right; of several series (`names=['남성', '여성']`) a list for each.
+  Round them first. `kind`: bar, line, pie, stack; `flat=True`: the bars lie; `mark='%'` behind every value; `title=` when the
+  pictures have one. Every value is printed in the chart, also when the book only draws a scale.
+- Take kind, names and unit from the pictures (`run.py pictures`). Their words (`alt`, in `run.py show`) hold the values; the kit
+  compares `ans` with those of the right one, and more generously where they were only read off the scale.
+- The wrong ones make the question. See what is wrong in those of the book: usually one or two values, and never one that a
+  glance at the table excludes. Give six to eight of that kind, each with one or two wrong values, in different places: the
+  share of another total, the rate on the wrong base, a sign turned round, two years exchanged, a slip in one calculation. The
+  kit chooses four of them, also puts two mistakes into one chart, and sees to it that comparing the five does not give the
+  right one away. No wrong value may be right by rounding (nor so near that the eye takes it for a rounding). Shares that make
+  100 in the right chart make 100 in the wrong ones.
+- The learner calculates only where the charts differ, and the solution shows it. `[[steps(hows)]]` writes "2022년은 600 × 0.35 =
+  210명이므로 ②, ⑤를 소거한다. 2023년은 …" for the charts of the version, with as few calculations as can be: `hows` has the way
+  to each value, `'2022년은 600 × 0.35 = 210명'`, in the order of `x` (`None`: not to be calculated). After it: "따라서 정답은
+  [[right]]임을 알 수 있다". A test gets the values of a chart: `[[places(lambda v: moves(v) == way)]]` are the charts that go up and
+  down like this, `steps(hows, lambda v: moves(v) == way)` goes on with those only, and `only=lambda v: moves(v) == way` makes
+  sure that there is only one.
+
 **Statements.** One `say(text, truth, why)` for each, in the order of the book; the kit places the choices, finds the answer and
 puts the solution together in the way of the book (the answer first and the others under **오답 체크**, or all in order).
 
@@ -211,6 +243,11 @@ puts the solution together in the way of the book (the answer first and the othe
   too: `[[names[most]]]`, not 다 센터. (The kit knows only that 옳은/옳지 않은, O/X and Y/N have to fit.)
 - The kit adds "(정답)" to the right one where the book does; leave it out.
 - When the solution of the book says nothing about a statement, write the short sentence that is missing and add `silent=True`.
+- When the solution holds more than these explanations, give all of it: `sol=['…', ODD, '**오답 체크**', REST]`.
+- The learner meets the statements again and again, so their words alone must not tell whether they are true. When "2분기" is right
+  in every version and "3분기" always wrong, the table is not needed any more: let the right quarter change, too, and let the
+  same limit or claim be right in one version and wrong in another.
+- No statement may hang on rounding: a share that is printed as 10 → 10 has neither risen nor fallen.
 - Statements with letters (ㄱ, ㄴ, ㄷ or a, b, c in a box, choices like "ㄱ, ㄷ") work in the same way; there any number of them may
   fit, and the kit makes the five sets. "따라서 옳은 것은 ㄱ, ㄷ이다" in the solution of the book gets the letters of the version by
   itself; in a text of your own they are `[[those]]`.
@@ -220,7 +257,7 @@ puts the solution together in the way of the book (the answer first and the othe
 **Comparing** throws numbers away that are too close, so that rounding in the head leads to the right answer:
 `above(x, 20, gap)` 이상, `not above(…)` 미만, `larger(a, b)`, `top(row)`, `bottom(row)`, `ranks(row)` (places, largest first),
 `moves(row)` → `'+−+'`, `rising`, `falling`, `way(old, new)` → 증가/감소. `gap` is in percent; for a rate that must be
-calculated take 2 to 5. `about(x, 1)` writes `= 25` or `≒ 22.6`. A statement that is true with exactly equal values ("20% 이상",
+calculated take 2 to 5. `about(x, 1)` writes `= 25` or `≒ 22.6`, `about(x, 1, True)` `= 25.0`. A statement that is true with exactly equal values ("20% 이상",
 the rate is 20%) is only right when the book does the same. Compare with the limit that the text shows: for "TV의 3배 이상"
 `above(F(ac) / tv, 3)`, not `above(ac, 3 * tv)`; the kit looks for the 3.
 
@@ -261,6 +298,7 @@ A line with `!` is no mistake, but each one wants an answer: change the function
 - `statement 2 says '20% 이상', and nothing is compared with 20`: the text and the test have different limits, or the test does
   without `above`, which keeps values away from the limit.
 - `statement 4 never changes`: fine for one or two of five.
+- `statement 1 is true whenever '2분기' stands in it`: see above; draw the other numbers so that both happen with the same words.
 - `~ differs from the book: …` lists every word that `new='…'` lets pass. Nothing else than the misprint may stand there.
 
 ## What the kit cannot see

@@ -1,7 +1,7 @@
 // Twins: a question with other numbers, for solving it again when its answer is still in the memory (docs/TWINS.md).
 // One file for all books, written by scripts/pack/twins.mjs: the words once, with holes, and the values of every
 // version. Also used by that script, so: explicit .ts imports, erasable TypeScript only.
-import type { Block, Question } from '../types/question.ts';
+import type { Block, ChartOf, Choice, Question } from '../types/question.ts';
 import { PackError } from './format.ts';
 
 /** What a version replaces. */
@@ -11,6 +11,8 @@ export interface TwinText {
   /** the passage or table shared with other questions */
   shared?: Block[];
   choices: string[];
+  /** the choices as charts, where the book has pictures of charts; `choices` then says the same in words */
+  graphs?: ChartOf[];
   sol: Block[];
   tip?: Block[];
   fix?: string;
@@ -107,6 +109,12 @@ export function twinsAfter(twins: Twins, qid: string, last: number | undefined):
 export const gist = (answer: string): string =>
   (answer.match(/[가-힣]/g) ?? []).length < 12 ? answer : answer.replace(/\d+(?:[,.]\d+)*/g, '#').replace(/증가|감소|이상|이하|미만|초과|많|적|높|낮|크|작/g, '~');
 
+/** The right choice of a question, as it stays in the memory. */
+export function gistOf(q: Pick<Question, 'choices' | 'answer'>): string {
+  const c: Choice = q.choices[q.answer - 1];
+  return 't' in c ? gist(c.t) : c.alt; // of a chart it is the values
+}
+
 type Kept = Record<string, TwinForm[]>;
 
 /** All versions on the phone: those of the file and those kept from earlier ones. */
@@ -142,9 +150,9 @@ export function withNumbers<Q extends Question & { shared?: Block[]; twin?: numb
     if (!row) continue;
     const have = made.get(q)?.get(row);
     if (have) return have as Q;
-    const { choices, ...text } = read(form, row);
+    const { choices, graphs, ...text } = read(form, row);
     // nothing of the printed text stays beside the new one: it would show the old numbers
-    const next: Q = { ...q, body: undefined, shared: undefined, tip: undefined, fix: undefined, note: undefined, ...text, choices: choices.map((t) => ({ t })), answer: row[1], twin: key, ...(form.old && { gone: true as const }) };
+    const next: Q = { ...q, body: undefined, shared: undefined, tip: undefined, fix: undefined, note: undefined, ...text, choices: choices.map((t, i) => (graphs ? { chart: graphs[i], alt: t } : { t })), answer: row[1], twin: key, ...(form.old && { gone: true as const }) };
     if (!made.has(q)) made.set(q, new WeakMap());
     made.get(q)!.set(row, next);
     return next;
@@ -154,8 +162,17 @@ export function withNumbers<Q extends Question & { shared?: Block[]; twin?: numb
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const isChart = (g: unknown): boolean => isObj(g) && g.k === 'chart' && Array.isArray(g.x) && Array.isArray(g.series) && g.series.length > 0 && g.series.every((s) => isObj(s) && Array.isArray(s.v) && s.v.length === (g.x as unknown[]).length);
+
 const sound = (t: TwinText, answer: number): boolean =>
-  typeof t.stem === 'string' && Array.isArray(t.sol) && t.choices.length >= 2 && t.choices.every((c) => typeof c === 'string') && Number.isInteger(answer) && answer >= 1 && answer <= t.choices.length;
+  typeof t.stem === 'string' &&
+  Array.isArray(t.sol) &&
+  t.choices.length >= 2 &&
+  t.choices.every((c) => typeof c === 'string') &&
+  (t.graphs === undefined || (Array.isArray(t.graphs) && t.graphs.length === t.choices.length && t.graphs.every(isChart))) &&
+  Number.isInteger(answer) &&
+  answer >= 1 &&
+  answer <= t.choices.length;
 
 /** Do these first bytes begin a file of twins? */
 export const isTwinStart = (head: Uint8Array): boolean => new TextDecoder().decode(head.subarray(0, 80)).startsWith('{"format":"jobhunter.twins.');

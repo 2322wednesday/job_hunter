@@ -4,6 +4,7 @@ import type { AssetInfo, Choice } from '../types/question';
 import { useLibrary, type LibQuestion } from '../pack/library';
 import { richPlain } from '../lib/rich';
 import { Blocks, PackId, PackImage, Zoom } from './Blocks';
+import { Chart } from './Chart';
 import { Icon } from './Icon';
 import { Rich } from './Rich';
 
@@ -18,6 +19,7 @@ const longest = (choices: Choice[]): number =>
 
 /** Short answers and small figures sit in 2-3 columns like in print, so a table above them stays in view. */
 export function choiceColumns(choices: Choice[], assets: Record<string, AssetInfo> = {}): 1 | 2 | 3 {
+  if (choices.some((c) => 'chart' in c)) return 1;
   if (choices.some((c) => 'img' in c)) return choices.some((c) => 'img' in c && (assets[c.img]?.w ?? 0) > 240) ? 1 : 2;
   const w = Math.max(...choices.map((c) => ('t' in c ? (c.t.includes('\n') ? 99 : width(richPlain(c.t))) : 0)));
   return w <= 6 ? 3 : w <= 13 ? 2 : 1;
@@ -85,7 +87,13 @@ export function Choices({ q, pick, onPick, struck = [], onStrike, reveal }: Choi
               onClick={() => (onStrike ? onStrike(n) : onPick?.(n))}
             >
               <span className="choice-n">{CIRCLED[i]}</span>
-              <span className="choice-t">{'img' in c ? <PackImage id={c.img} alt={c.alt} /> : <Rich text={c.t} />}</span>
+              {'chart' in c ? (
+                <span className="choice-t" role="img" aria-label={c.alt}>
+                  <Chart b={c.chart} still />
+                </span>
+              ) : (
+                <span className="choice-t">{'img' in c ? <PackImage id={c.img} alt={c.alt} /> : <Rich text={c.t} />}</span>
+              )}
               {(right || wrong) && (
                 <span className="choice-mark">
                   <Icon name={right ? 'check' : 'x'} size={16} title={right ? '정답' : '내 답'} />

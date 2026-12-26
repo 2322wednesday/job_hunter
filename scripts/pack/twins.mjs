@@ -12,7 +12,7 @@ import { isDeepStrictEqual, parseArgs, promisify } from 'node:util';
 import path from 'node:path';
 import { richErrors } from '../../src/lib/rich.ts';
 import { blockImages, blockTexts, decodePack } from '../../src/pack/format.ts';
-import { decodeTwins, gist, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
+import { decodeTwins, gistOf, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
 import { blockLines, checkBlocks, DATA, readJson, ROOT } from './raw.mjs';
 
 const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { sample: { type: 'boolean' }, find: { type: 'boolean' }, in: { type: 'string' } } });
@@ -34,7 +34,7 @@ if (opt.find) {
     console.error(`${id} has no version ${key} in ${opt.in ?? target}`);
     process.exit(1);
   }
-  console.log([q.stem, ...blockLines([...(q.shared ?? []), ...(q.body ?? [])]), ...q.choices.map((c, i) => `${'①②③④⑤'[i]} ${c.t}`), `answer ${q.answer}`, ...blockLines(q.sol, '  > '), ...blockLines(q.tip, '  tip > '), ...[q.fix, q.note].filter(Boolean)].join('\n'));
+  console.log([q.stem, ...blockLines([...(q.shared ?? []), ...(q.body ?? [])]), ...q.choices.map((c, i) => `${'①②③④⑤'[i]} ${c.t ?? c.alt}`), `answer ${q.answer}`, ...blockLines(q.sol, '  > '), ...blockLines(q.tip, '  tip > '), ...[q.fix, q.note].filter(Boolean)].join('\n'));
   process.exit(0);
 }
 
@@ -63,7 +63,7 @@ function inTurn(answers) {
   walk([], 0);
   return best;
 }
-const answersOf = (versions) => versions.map((v) => gist(v.choices[v.answer - 1]));
+const answersOf = (versions) => versions.map((v) => gistOf({ answer: v.answer, choices: v.choices.map((t) => (v.graphs ? { alt: t } : { t })) }));
 const onTable = Map.groupBy(made, ([id, versions]) => versions[0].joint ?? id);
 
 const problems = [];
@@ -82,13 +82,14 @@ for (const [id, versions] of made) {
   if (turns.cost) twice.push(id);
   const list = turns.order.map((i) => versions[i]).map(({ answer, joint, ...text }) => ({ key: keyOf(joint ?? JSON.stringify([answer, text])), answer, text }));
   for (const { answer, text } of list) {
-    const blocks = ['shared', 'body', 'sol', 'tip'].flatMap((k) => {
+    const blocks = ['shared', 'body', 'sol', 'tip', 'graphs'].flatMap((k) => {
       if (text[k]) checkBlocks(text[k], k, bad);
       return text[k] ?? [];
     });
     for (const t of [text.stem, ...text.choices, text.fix, text.note, ...blockTexts(blocks)]) if (t !== undefined) for (const e of richErrors(t)) bad(`${e} in "${t.slice(0, 60)}"`);
     for (const i of blockImages(blocks)) if (!pictures.has(i)) bad(`picture ${i} does not belong to the question`);
     for (const k of ['shared', 'body']) if (q[k] && !text[k]) bad(`a version without the ${k} of the question`);
+    if (q.choices.some((c) => c.img) !== !!text.graphs) bad(text.graphs ? 'charts as choices, where the book has text' : 'no charts for the pictures that are choices');
     if (text.choices.length !== q.choices.length) bad(`${text.choices.length} choices, the book has ${q.choices.length}`);
     if (new Set(text.choices).size < text.choices.length) bad(`two choices are the same: ${text.choices.join(' / ')}`);
     if (!(answer >= 1 && answer <= text.choices.length)) bad(`answer ${answer}`);
@@ -98,7 +99,7 @@ for (const [id, versions] of made) {
   const twins = new Map([[id, questions[id]]]);
   for (const { key, answer, text } of list) {
     const back = withNumbers(q, twins, key);
-    const same = back.answer === answer && isDeepStrictEqual(back.choices.map((c) => c.t), text.choices) && ['stem', 'body', 'shared', 'sol', 'tip', 'fix', 'note'].every((k) => isDeepStrictEqual(back[k], text[k]));
+    const same = back.answer === answer && isDeepStrictEqual(back.choices, text.choices.map((t, i) => (text.graphs ? { chart: text.graphs[i], alt: t } : { t }))) && ['stem', 'body', 'shared', 'sol', 'tip', 'fix', 'note'].every((k) => isDeepStrictEqual(back[k], text[k]));
     if (!same) bad(`version ${key} does not come back as it was`);
   }
 }

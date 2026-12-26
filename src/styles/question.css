@@ -304,6 +304,21 @@
 .ch-lying > span {
   color: var(--ink-2);
 }
+.ch-lying.beside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 5px;
+}
+.ch-lying.beside > span {
+  flex: none;
+}
+.ch-lying.beside > .ch-parts {
+  flex: 1;
+}
+.ch-lying.beside > .ch-parts > span {
+  height: 21px;
+}
 .ch-bar {
   display: flex;
   align-items: center;
@@ -609,6 +624,15 @@
 .choice.struck .choice-t {
   text-decoration: line-through;
   color: var(--ink-3);
+}
+.choice.struck .ch {
+  opacity: 0.4;
+}
+/* a chart as a choice: always on its own paper, whatever the choice is coloured with */
+.choice-t > .ch {
+  padding: 8px 6px 5px;
+  border: 0;
+  pointer-events: none;
 }
 .choice.struck:not(.right, .wrong, .sel) {
   background: var(--surface);

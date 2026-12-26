@@ -23,7 +23,18 @@ const QUESTIONS: Question[] = [
   // three answers for eight versions
   ...['04', '05', '06', '07'].map((no): Question => ({ id: `xy-u1-${no}`, type: 't', src, stem: '오늘이 월요일일 때 15일 뒤는 무슨 요일인가?', choices: five('월요일', '화요일', '수요일', '목요일', '금요일'), answer: 2, sol: [{ k: 'p', t: '7일마다 같은 요일이므로 15일 뒤는 화요일이다.' }] })),
 ];
-const pack: Pack = { format: 'jobhunter.pack.v1', id: 'xy', version: 1, title: '시험', short: '시험', areas: [], groups: { g: [table] }, questions: QUESTIONS, exams: [], assets: {} } as unknown as Pack;
+/** the choices are pictures of charts */
+const GRAPH: Question = {
+  id: 'xy-u1-08',
+  type: 't',
+  src,
+  stem: '전월 대비 방문자의 증감을 바르게 나타낸 것은?',
+  body: [{ k: 'table', unit: '(단위: 명)', head: [['3월', '4월', '5월']], rows: [['200', '250', '210']] }],
+  choices: ['50, 40', '40, −40', '50, −40', '−50, 40', '50, −50'].map((v) => ({ img: 'p', alt: `막대그래프, 4~5월 증감(명): ${v}` })),
+  answer: 3,
+  sol: [{ k: 'p', t: '4월은 250 − 200 = 50명, 5월은 210 − 250 = −40명이다.' }],
+};
+const pack: Pack = { format: 'jobhunter.pack.v1', id: 'xy', version: 1, title: '시험', short: '시험', areas: [], groups: { g: [table] }, questions: [...QUESTIONS, GRAPH], exams: [], assets: {} } as unknown as Pack;
 const APPLES = `
 @twin('xy-u1-03')
 def _(r):
@@ -51,9 +62,18 @@ def _(r):
     rows = [[[a, b], [c, d]]]
     return Twin(a + b, around(1), {'12': a, '18': b, '30': a + b}, tables=rows), Twin(c + d, around(1), {'15': c, '10': d, '25': c + d}, tables=rows)
 `;
+const VISITORS = `
+@twin('xy-u1-08', keep='3월 4월 5월')
+def _(r):
+    a, b, c = r(200, 100, 300, 10), r(250, 100, 300, 10), r(210, 100, 300, 10)
+    up, on = b - a, c - b
+    need(up, on, up != on, up != -on)
+    check(a + up + on == c)
+    return Twin([up, on], graphs([up, -on], [-up, on], [up, -up], [-on, on], [on, up], x=['4월', '5월'], unit='(단위: 명)'), tables=[[[a, b, c]]], sol='4월은 [[b]] − [[a]] = [[up]]명, 5월은 [[c]] − [[b]] = [[on]]명이다.')
+`;
 const right = (x: Question): string => (x.choices[x.answer - 1] as { t: string }).t;
 /** `more`: how the solution of the apples is written */
-const functions = (more = ", '24': a * b}") => writeFileSync(path.join(dir, 'twins/xy/a.py'), `from kit import *\n${APPLES.replace('SOL}', more)}\n${CLASSES}\n${DAYS}`);
+const functions = (more = ", '24': a * b}") => writeFileSync(path.join(dir, 'twins/xy/a.py'), `from kit import *\n${APPLES.replace('SOL}', more)}\n${CLASSES}\n${DAYS}\n${VISITORS}`);
 
 mkdirSync(path.join(dir, 'twins/xy'), { recursive: true });
 mkdirSync(path.join(dir, 'packs'));
@@ -85,8 +105,8 @@ describe('the file of number-changed questions', { timeout: SLOW }, () => {
     const r = build();
     expect(r.stderr).toBe('');
     const f = file();
-    expect([f.version, Object.keys(f.questions).sort()]).toEqual([1, QUESTIONS.map((q) => q.id)]);
-    expect(row()).toMatchObject({ id: 'twins', version: 1, questions: QUESTIONS.length, bytes: readFileSync(target).length });
+    expect([f.version, Object.keys(f.questions).sort()]).toEqual([1, pack.questions.map((q) => q.id)]);
+    expect(row()).toMatchObject({ id: 'twins', version: 1, questions: pack.questions.length, bytes: readFileSync(target).length });
     for (const q of QUESTIONS) {
       const all = shown(f, q.id);
       expect(all.length).toBe(8);
@@ -99,6 +119,23 @@ describe('the file of number-changed questions', { timeout: SLOW }, () => {
     expect(a.map((x) => x.twin)).toEqual(b.map((x) => x.twin));
     a.forEach((x, i) => expect(x.shared).toEqual(b[i].shared));
     expect(new Set(a.map((x) => JSON.stringify(x.shared))).size).toBe(8);
+  });
+  it('has charts where the choices of the book are pictures, and the same in words', () => {
+    const f = file();
+    const twins = new Map(Object.entries(f.questions));
+    const all = twinKeys(twins, GRAPH.id).map((key) => withNumbers(GRAPH, twins, key)!);
+    expect(all).toHaveLength(8);
+    for (const x of all) {
+      const [a, b, c] = (x.body![0] as unknown as { rows: string[][] }).rows[0].map(Number);
+      const minus = (n: number) => String(n).replace('-', '−');
+      expect(x.choices[x.answer - 1]).toEqual({
+        chart: { k: 'chart', kind: 'bar', unit: '(단위: 명)', x: ['4월', '5월'], series: [{ name: '', v: [minus(b - a), minus(c - b)] }] },
+        alt: `막대그래프 (단위: 명). 4월 ${minus(b - a)}, 5월 ${minus(c - b)}`,
+      });
+      expect(new Set(x.choices.map((k) => JSON.stringify(k))).size).toBe(5);
+    }
+    const answers = all.map((x) => JSON.stringify(x.choices[x.answer - 1]));
+    answers.forEach((t, i) => expect(t).not.toBe(answers.at(i - 1)));
   });
   it('gets a higher version only when it changes, also when the file was lost', () => {
     const before = readFileSync(target);

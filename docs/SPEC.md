@@ -106,7 +106,9 @@ a key of its own in `index.json`: apps up to 1.0.3 would take it for a broken pa
 - `SCHEMA_VERSION` 2 stands for these fields: an app that does not know them would hold such an answer against the book's
   numbers, so it has to refuse the backup.
 - A chart is a picture in the book. With other numbers the app draws it: block `chart` (`src/types/question.ts`),
-  `src/components/Chart.tsx`, geometry in `src/lib/chart.ts`.
+  `src/components/Chart.tsx`, geometry in `src/lib/chart.ts`. Pictures of charts that are choices are drawn, too
+  (`TwinText.graphs`, `Choice.chart`), lower and without anything to tap; the same choices in words stay beside them, for
+  screen readers and for apps up to 1.0.4.
 - Player: 숫자 바꿈 beside the source opens a sheet that says why; there and in 더 보기 the learner changes between the numbers
   of the book and others, as long as the question is not marked (which takes the choice back). Question view, 오답 노트
   and reports show the version of the last answer.

@@ -114,8 +114,9 @@ def show(q, shared=None, answers=True):
     if q.get('fix'):
         out += [f"(fix) {q['fix']}"]
     out += [*lines(q.get('body'), '  ')]
-    texts = [c if isinstance(c, str) else c.get('t', '[picture]') for c in q['choices']]
-    out += ['  '.join(f'{"①②③④⑤"[i]} {t}' for i, t in enumerate(texts))]
+    texts = [c if isinstance(c, str) else c.get('t') or f"[picture] {c['alt']}" for c in q['choices']]
+    charts = q.get('graphs') or any('img' in c for c in q['choices'])  # a line for each: they are to be compared
+    out += [('\n' if charts else '  ').join(f'{"①②③④⑤"[i]} {t}' for i, t in enumerate(texts))]
     if answers:
         out += [f"answer {'①②③④⑤'[q['answer'] - 1]}", *lines(q['sol'], '    ')]
         if q.get('tip'):
@@ -159,7 +160,11 @@ def text(qid):
     print('stem =', literal(q['stem']))
     if q.get('body'):
         print('body =', literal(q['body'], 0))
-    print('choices =', [c.get('t', '[picture]') for c in q['choices']], ' answer', q['answer'])
+    if any('img' in c for c in q['choices']):
+        print('choices are pictures:', *(f"  {'①②③④⑤'[i]} {c.get('alt') or c['t']}" for i, c in enumerate(q['choices'])), sep='\n')
+        print('answer', q['answer'])
+    else:
+        print('choices =', [c['t'] for c in q['choices']], ' answer', q['answer'])
     print('sol =', literal(q['sol'], 0))
     for k in ('tip',):
         if q.get(k):

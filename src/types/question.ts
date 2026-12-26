@@ -54,7 +54,8 @@ export interface TableOf<K> {
   note?: Rich;
 }
 
-export type Choice = { t: Rich } | { img: string; alt: string };
+/** `chart`: only in versions with other numbers, where the book has a picture of a chart */
+export type Choice = { t: Rich } | { img: string; alt: string } | { chart: ChartOf; alt: string };
 
 export interface QuestionSource {
   /** printed section, e.g. "실전모의고사 1회 수리" */

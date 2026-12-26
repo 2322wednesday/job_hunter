@@ -7,6 +7,12 @@ import { barPlot, besidePoints, insideSlice, linePlot, slices, stackPlot, ticks,
 import { Rich } from './Rich';
 
 type Series = ChartOf['series'][number] & { no: number };
+interface Drawn {
+  b: ChartOf;
+  series: Series[];
+  w: number;
+  font: number;
+}
 /** The colour belongs to the series, wherever it is drawn. */
 const colour = (no: number) => ({ '--s': `var(--c${(no % 6) + 1})`, '--on': `var(--c${(no % 6) + 1}-on)` }) as CSSProperties;
 
@@ -84,7 +90,7 @@ function Marks({ kind, series, plot }: { kind: 'line' | 'bar' | 'stack'; series:
   );
 }
 
-function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number; font: number }) {
+function Columns({ b, series, w, font, still }: Drawn & { still?: boolean }) {
   /** the column that was tapped, or is under the mouse */
   const [at, setAt] = useState<number>();
   const [open, setOpen] = useState(false);
@@ -93,8 +99,8 @@ function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numb
     const lines = series.filter((s) => s.line || b.kind === 'line');
     const others = series.filter((s) => !lines.includes(s));
     const groups = [
-      { kind: 'line' as const, list: lines, h: others.length ? 5.5 * font + 34 : lines.length > 2 ? 200 : 160 },
-      { kind: b.kind === 'stack' ? ('stack' as const) : ('bar' as const), list: others, h: b.kind === 'stack' ? 210 : lines.length ? 130 : 160 },
+      { kind: 'line' as const, list: lines, h: others.length ? 5.5 * font + 34 : lines.length > 2 ? 200 : still ? 118 : 160 },
+      { kind: b.kind === 'stack' ? ('stack' as const) : ('bar' as const), list: others, h: b.kind === 'stack' ? (still ? 150 : 210) : lines.length ? 130 : still ? 112 : 160 },
     ].filter((g) => g.list.length);
     const plots = (width: number) =>
       groups.map((g) => ({
@@ -112,7 +118,7 @@ function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numb
     // the outer ones, which stay inside the frame), more of them scroll
     const need = (longest(series.flatMap((s) => s.v)) * font + 4) * n * 0.6;
     return { parts: need > w ? plots(need) : fits, width: Math.max(need, w), beside: false };
-  }, [b, series, w, font, n]);
+  }, [b, series, w, font, n, still]);
   const rows = !beside || open;
   const labels = xLabels(b.x, width / n, font);
   /** narrow columns: every other text stands one line lower, the outer ones keep inside the frame */
@@ -135,7 +141,7 @@ function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numb
   return (
     <>
       {parts.length === 1 && beside && (series.length > 1 ? names(series, parts[0].kind === 'line') : <Only b={b} />)}
-      <div className={`ch-scroll ${width > w ? 'wide' : ''}`} tabIndex={width > w ? 0 : undefined}>
+      <div className={`ch-scroll ${width > w ? 'wide' : ''}`} tabIndex={width > w && !still ? 0 : undefined}>
         <div style={{ width }}>
           {parts.map(({ kind, list, h, plot }) => (
             <div key={kind}>
@@ -157,7 +163,7 @@ function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numb
                       {l.t}
                     </text>
                   ))}
-                {b.x.map((_, i) => (
+                {!still && b.x.map((_, i) => (
                   <rect
                     key={i}
                     className="ch-hit"
@@ -199,7 +205,7 @@ function Columns({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numb
             ))}
         </div>
       </div>
-      {beside && (
+      {beside && !still && (
         <button type="button" className="ch-more" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name="list" size={16} /> {open ? '표 접기' : '값을 표로 보기'}
         </button>
@@ -221,8 +227,11 @@ const Only = ({ b }: { b: ChartOf }) => {
 };
 
 // ---------------------------------------------------------------- lying bars
-function Lying({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number; font: number }) {
+function Lying({ b, series, w: whole, font, still }: Drawn & { still?: boolean }) {
   const wide = (t: string) => widthOf(t) * font;
+  // of a choice the names stand beside the bars: five charts are to be compared
+  const side = still ? { width: longest(b.x) * font + 8 } : undefined;
+  const w = whole - (side?.width ?? 0);
   const values = series.map((s) => s.v.map((t) => valueOf(t) ?? 0));
   const names =
     series.length > 1 ? (
@@ -241,14 +250,16 @@ function Lying({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number
       <>
         {names}
         {b.x.map((x, i) => (
-          <div key={x} className="ch-lying">
-            <span>{x}</span>
-            {series.map((s, k) => (
-              <div key={s.no} className="ch-bar" style={colour(s.no)}>
-                <i style={{ width: Math.max(1, (room * Math.abs(values[k][i])) / most) }} />
-                {s.v[i]}
-              </div>
-            ))}
+          <div key={x} className={`ch-lying ${side ? 'beside' : ''}`}>
+            <span style={side}>{x}</span>
+            <div>
+              {series.map((s, k) => (
+                <div key={s.no} className="ch-bar" style={colour(s.no)}>
+                  <i style={{ width: Math.max(1, (room * Math.abs(values[k][i])) / most) }} />
+                  {s.v[i]}
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </>
@@ -267,8 +278,8 @@ function Lying({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number
     <>
       {names}
       {b.x.map((x, i) => (
-        <div key={x} className="ch-lying">
-          <span>{x}</span>
+        <div key={x} className={`ch-lying ${side ? 'beside' : ''}`}>
+          <span style={side}>{x}</span>
           <div className="ch-parts">
             {series.map(
               (s, k) =>
@@ -297,7 +308,7 @@ function Lying({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number
 }
 
 // ---------------------------------------------------------------- pies
-function Pies({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number; font: number }) {
+function Pies({ b, series, w, font }: Drawn) {
   const many = series.length > 1;
   const r = Math.round(Math.min(many ? w / series.length / 2 - 8 : w * 0.21, 78));
   return (
@@ -343,7 +354,7 @@ function Pies({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number;
 }
 
 // ---------------------------------------------------------------- a value to the right, a value upwards
-function Points({ b, series, w, font }: { b: ChartOf; series: Series[]; w: number; font: number }) {
+function Points({ b, series, w, font }: Drawn) {
   const h = Math.round(w * 0.72);
   const [px, py] = series.map((s) => s.v.map((t) => valueOf(t) ?? 0));
   const [tx, ty] = [px, py].map((v) => ticks(Math.min(...v), Math.max(...v)));
@@ -397,8 +408,9 @@ function Points({ b, series, w, font }: { b: ChartOf; series: Series[]; w: numbe
 }
 
 // ----------------------------------------------------------------
-/** The drawing alone; title, note and the table of its values are up to the caller (Blocks). */
-export function Chart({ b }: { b: ChartOf }) {
+/** The drawing alone; title, note and the table of its values are up to the caller (Blocks). `still`: a choice, which is a
+ *  button itself, so nothing inside can be tapped; and lower, so that several of them can be compared. */
+export function Chart({ b, still }: { b: ChartOf; still?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<{ w: number; font: number }>();
   useLayoutEffect(() => {
@@ -418,10 +430,15 @@ export function Chart({ b }: { b: ChartOf }) {
   let inside: ReactNode = null;
   if (room?.w) {
     const all = { b, series, ...room };
-    inside = b.kind === 'pie' ? <Pies {...all} /> : b.kind === 'points' ? <Points {...all} /> : b.flat ? <Lying {...all} /> : <Columns {...all} />;
+    inside = b.kind === 'pie' ? <Pies {...all} /> : b.kind === 'points' ? <Points {...all} /> : b.flat ? <Lying {...all} still={still} /> : <Columns {...all} still={still} />;
   }
   return (
     <div className="ch">
+      {still && (b.title || b.unit) && (
+        <p className="ch-axis">
+          <Rich text={[b.title, b.unit].filter(Boolean).join(' ')} />
+        </p>
+      )}
       <div ref={box}>{inside}</div>
     </div>
   );

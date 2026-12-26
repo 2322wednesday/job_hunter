@@ -4,7 +4,7 @@ import own from '../content/sample.twins.json';
 import { richErrors } from '../lib/rich';
 import type { Block, Question } from '../types/question';
 import { PackError } from './format';
-import { decodeTwins, gist, isTwinStart, keepUsed, keyOf, packTwins, shelfOf, twinKeys, twinsAfter, withNumbers, type TwinFile, type TwinText } from './twins';
+import { decodeTwins, gist, gistOf, isTwinStart, keepUsed, keyOf, packTwins, shelfOf, twinKeys, twinsAfter, withNumbers, type TwinFile, type TwinText } from './twins';
 
 const text = (a: number, p = '은', more: Partial<TwinText> = {}): TwinText => ({
   stem: `사과 ${a}개를 3명이 나누면 몇 개인가? (단, ${a}${p} 3의 배수이다.)`,
@@ -64,6 +64,24 @@ describe('versions with other numbers', () => {
     const shelf = shelfOf({ file, kept: keepUsed([['x-1', 8]], twins, file) });
     expect(twinKeys(shelf, 'x-1')).toEqual([7, 18, 9, 4]);
     expect(twinsAfter(shelf, 'x-1', 8)).toEqual([9, 4, 7, 18]);
+  });
+  it('can have charts as choices, with the same in words', () => {
+    const graph = (...v: string[]) => ({ k: 'chart' as const, kind: 'bar' as const, x: ['4월', '5월'], series: [{ name: '', v }] });
+    const of = (a: number, b: number): TwinText => ({ stem: '그래프는?', choices: [`4월 ${a}, 5월 ${b}`, `4월 ${b}, 5월 ${a}`], graphs: [graph(`${a}`, `${b}`), graph(`${b}`, `${a}`)], sol: [] });
+    const twins = new Map([['x-1', packTwins([version(7, of(12, 30), 1), version(8, of(5, 41))])]]);
+    const q = withNumbers(printed, twins, 8)!;
+    expect(q.choices).toEqual([
+      { chart: graph('5', '41'), alt: '4월 5, 5월 41' },
+      { chart: graph('41', '5'), alt: '4월 41, 5월 5' },
+    ]);
+    expect(q).not.toHaveProperty('graphs');
+    // the values are the answer, however many there are
+    expect(gistOf(q)).toBe('4월 41, 5월 5');
+    expect(gistOf(withNumbers(printed, twins, 7)!)).toBe('4월 12, 5월 30');
+    const read = (t: unknown) => () => decodeTwins(bytes({ ...own, questions: { 'x-1': packTwins([version(7, t as TwinText, 1)]) } }));
+    expect(read(of(1, 2))().questions['x-1']).toHaveLength(1);
+    const { graphs, ...rest } = of(1, 2);
+    for (const bad of [graphs!.slice(1), [graphs![0], null], [graphs![0], { ...graphs![1], x: ['4월'] }], [graphs![0], { ...graphs![1], series: [] }], 'no']) expect(read({ ...rest, graphs: bad }), JSON.stringify(bad)).toThrow(/깨졌/);
   });
   it('take nothing of the printed text with them', () => {
     const q = withNumbers({ ...printed, body: [{ k: 'p', t: '책의 숫자 3' }], tip: [{ k: 'p', t: '3' }], note: '3' }, new Map([['x-1', forms]]), 8)!;

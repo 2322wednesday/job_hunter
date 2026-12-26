@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """python3 scripts/pack/twins/test_kit.py — the questions in here were written for this test."""
 import pathlib
+import random
 import re
 import sys
 import unittest
@@ -262,8 +263,18 @@ class Kit(unittest.TestCase):
         self.assertEqual((about(F(25), 1), about(F(68, 3), 1)), ('= 25', '≒ 22.7'))
 
     def test_particles(self):
-        for number, after, want in [('20', '는 짝수', '은 짝수'), ('24', '은', '는'), ('7', '로 나눈다', '로 나눈다'), ('6', '로', '으로'), ('30', '와 ', '과 '), ('3', '이다', '이다'), ('1.5', '을 ', '를 '), ('105', '이라고 하면', '라고 하면'), ('36', '라고 하면', '이라고 하면')]:
+        for number, after, want in [('20', '는 짝수', '은 짝수'), ('24', '은', '는'), ('7', '로 나눈다', '로 나눈다'), ('6', '로', '으로'), ('30', '와 ', '과 '), ('3', '이다', '이다'), ('1.5', '을 ', '를 '), ('105', '이라고 하면', '라고 하면'), ('36', '라고 하면', '이라고 하면'),
+                                    ('②', '이 정답이다', '가 정답이다'), ('③', '가 정답이다', '이 정답이다'), ('①, ④', '은 옳다', '는 옳다'), ('ㄹ', '으로', '로'), ('ㄷ', '는', '은'), ('서울', '라는', '이라는'),
+                                    ('부산', '였으며', '이었으며'), ('제주', '이었다.', '였다.'), ('5', '이었다.', '였다.'), ('8', '는데', '는데')]:
             self.assertEqual(kit.particle(after, number), want, number)
+
+    def test_drawing(self):
+        self.assertEqual([kit.Draw()('0.6', ['0.6', '0.75']), kit.Draw()('월요일', ['월요일', '화요일']), kit.Draw()(True, [True, False]), kit.Draw()('12', ['12', '15'])], [F(3, 5), '월요일', True, '12'])
+        self.assertIsInstance(kit.Draw(random.Random(1))(3, ['2.5', 3]), (int, F))
+        self.assertRaises(kit.Wrong, kit.Draw(), 0.6, [0.6])
+        self.assertEqual([about(9, 1), about(9, 1, True), about(F(28, 3), 1), decimals(F(1, 8)), decimals(F(1, 3))], ['= 9', '= 9.0', '≒ 9.3', 3, None])
+        with self.assertRaisesRegex(kit.Skip, r'^line \d+: need\(\) no\. 2$'):
+            need(True, False)
 
     def test_sums(self):
         for text, let, want in [
@@ -275,6 +286,9 @@ class Kit(unittest.TestCase):
             ('$\\frac{180+60}{20} = \\frac{240}{20} = 12$m/s', {}, [True, True]),
             ('2,100 × 54% = 1,134원', {}, [True]),
             ('111 ÷ 945 × 100 ≒ 11.7%', {}, [True]),
+            ('111 ÷ 945 × 100 ≒ 11.7(%)', {}, [True]),
+            ('240(명) + 90(명) = 320(명)', {}, [False]),
+            ('2 × (3 + 4) = 14', {}, [True]),
         ]:
             self.assertEqual([ok for _, ok in equations(text, let)], want, text)
 

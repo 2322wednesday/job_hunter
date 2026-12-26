@@ -113,11 +113,13 @@ function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: numbe
       let cost = 0;
       for (const [k, b] of boxes.entries()) {
         cost += 0.1 * ((bits >> k) & 1);
+        const minus = /^[−-]/.test(labels[k].t) ? b.l + 0.7 * font : b.l;
         for (let s = 0; s < marks.length; s++)
-          for (const x of [b.l + 1, labels[k].x, b.r - 1]) {
+          for (let part = 0; part <= 8; part++) {
+            const x = b.l + 1 + ((b.r - b.l - 2) * part) / 8;
             const at = lineY(s, x);
             // worst of all: a line through a minus sign
-            if (at !== undefined && at > b.t && at < b.b) cost += (s === here[k].s ? 1 : 1.5) * (x < labels[k].x && /^[−-]/.test(labels[k].t) ? 3 : 1);
+            if (at !== undefined && at > b.t && at < b.b) cost += (s === here[k].s ? 0.35 : 0.5) * (x < minus ? 3 : 1);
           }
       }
       out.push({ boxes, labels, cost });

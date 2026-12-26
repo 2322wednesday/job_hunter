@@ -3,7 +3,7 @@
 // mock tests it is as printed.
 import type { AptPrefs, AptRun, QState } from '../types/state';
 import type { Library, LibQuestion } from '../pack/library';
-import { gist, twinKeys, twinsAfter, withNumbers } from '../pack/twins';
+import { gistOf, twinKeys, twinsAfter, withNumbers } from '../pack/twins';
 
 export type Shelf = Pick<Library, 'questions' | 'twins'>;
 type Records = Record<string, QState>;
@@ -39,7 +39,7 @@ export function newNumbers(qid: string, table: readonly string[], q: Records, li
   const list = orders.length ? [...mine].sort((a, b) => waits(a) - waits(b)) : mine;
   const right = (id: string, key: number | undefined) => {
     const x = withNumbers(lib.questions.get(id)!, lib.twins, key);
-    return x && gist(JSON.stringify(x.choices[x.answer - 1]));
+    return x && gistOf(x);
   };
   return list.find((key) => ![qid, ...ids].some((id) => q[id] && right(id, key) === right(id, q[id].twin))) ?? list[0] ?? 0;
 }

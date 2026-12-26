@@ -59,6 +59,11 @@ describe('charts of the app', () => {
     ].map((v) => linePlot([v], 120, 160, FONT));
     expect(plus.labels![1].y).toBeLessThan(plus.marks[0][1]!.y);
     expect(minus.labels![1].y).toBeGreaterThan(minus.marks[0][1]!.y);
+    // the line rises steeply through one corner of the place above the second and the first point: they stand below
+    const steep = linePlot([['−18', '−44', '33', '9', '−11']], 290, 118, FONT);
+    expect(steep.labels![1].y).toBeGreaterThan(steep.marks[0][1]!.y);
+    const first = linePlot([['−31.2', '−3.9', '−5.1', '−4.3', '−6.2']], 290, 118, FONT);
+    expect(first.labels![0].y).toBeGreaterThan(first.marks[0][0]!.y);
   });
 
   it('names points without covering other names, points or the frame', () => {

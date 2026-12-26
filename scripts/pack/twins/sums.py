@@ -37,6 +37,7 @@ def _plain(s, let):
     for a, b in (('{,}', ','), ('\\left', ''), ('\\right', ''), ('\\$', ''), ('\\%', '%')):
         s = s.replace(a, b)
     s = re.sub(r'\\[,;:! ]|\\quad|\\qquad', ' ', s)
+    s = re.sub(r'(?<=\d)\((%p?|[가-힣]{1,4})\)', r'\1', s)  # 18.9(%), 320(명): the unit
 
     def maths(m):
         t = re.sub(r'(?<=[\d}])\s*\\(?:text|mathrm)\{\s*([^{}]*)\}', r'\1', m[1])  # a unit right after its number

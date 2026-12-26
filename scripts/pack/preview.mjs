@@ -58,7 +58,7 @@ try {
     const f = path.join(DIST, p === '/' ? 'index.html' : p);
     return existsSync(f) ? r.fulfill({ body: readFileSync(f), contentType: MIME[path.extname(f)] ?? 'application/octet-stream' }) : r.fulfill({ status: 404, body: '' });
   });
-  await page.goto(`http://preview.local/${opt.blind ? '?blind=1' : ''}`);
+  await page.goto(`http://preview.local/?ids=${pack.questions.map((q) => q.id).join(',')}${opt.blind ? '&blind=1' : ''}`);
   await page.waitForFunction(() => document.title === 'ready');
   await page.waitForFunction((n) => document.querySelectorAll('.sheet-row').length === n && [...document.images].every((i) => i.src && i.complete), pack.questions.length);
   await page.evaluate(() => document.fonts.ready);

@@ -112,9 +112,10 @@ hamster hiding exactly there? 찾았다 / 놓쳤다, each with four degrees of c
 - 연습 options: 보여 주는 시간 (1.5초 / 1초 / 0.55초), 햄스터 수 (적게 / 많이 / 실전처럼), 문제 수 (5 / 10 / 20). After each question the board comes back:
   hamster cells and the two marked cells. Start: 1.5초, 적게, 5.
 - Phone: board as wide as fits (≈ 350 px). While judging, in the board's place one big tile in red or blue with a cat, also
-  marked by a letter or shape for colour-blind eyes. Answer pad: **two columns**, left 놓쳤다, right 찾았다, a clear gap between;
-  four stacked bars each from 아주 확실 (top, strongest) to 잘 모름 (bottom, pale), each at least 52 px high. (The test has all
-  eight in one row *(reported)*; across a phone they would be under 44 px wide.)
+  marked by a letter or shape for colour-blind eyes. Answer pad: **all eight in one row, as in the test** *(reported)*: left half
+  놓쳤다, right half 찾았다, from 아주 확실 at both ends to 잘 모름 in the middle. Circles that grow and get stronger towards the
+  ends, the words below. The whole column is the key, without gaps between: 104 px high and 44 px wide from 360 px of screen on
+  (39 px at 320). The panel that replaces the pad after a question is as high, so that the board stays where it is.
 - parts: 적을 때(8마리까지), 많을 때, 빨강, 파랑. review: small boards of wrong questions with hamsters, red and blue cell.
 - tips: few → one figure or groups; many → remember the empty areas; ignore the cats until the colours come; say "빨강
   있음, 파랑 없음"; use the pale answers honestly when it is only a feeling.

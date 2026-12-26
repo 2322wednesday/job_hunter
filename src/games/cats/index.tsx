@@ -1,5 +1,5 @@
 // 고양이 술래잡기: hamsters show for a moment, then cats. Was one hiding where the red and the blue cat stand, and how sure?
-import { Fragment, useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { GameModule, PlayProps, PlayReport } from '../types';
 import { useScript } from '../stage';
 import { Board, HALF_FRAME, oneOf, Pad, paint, percent, tally, Tap, useKeys } from '../kit';
@@ -19,7 +19,7 @@ const REAL = { show: 550, judge: 3000 };
 const COLOR = { red: '빨강', blue: '파랑' } as const;
 const SURE: Record<Sure, string> = { 4: '아주 확실', 3: '확실', 2: '조금 확실', 1: '잘 모름' };
 const ROWS: Sure[] = [4, 3, 2, 1];
-/** as on the scale of the test: sure it was missed … sure it was found */
+/** one row as in the test: from sure that it was missed to sure that it was found */
 const SCALE: Reply[] = ['n4', 'n3', 'n2', 'n1', 'y1', 'y2', 'y3', 'y4'];
 
 type Phase = 'empty' | 'hams' | 'cats' | 'marked' | 'judge' | 'truth';
@@ -183,39 +183,41 @@ function Play({ t, mode, opts, onDone }: PlayProps) {
           </Tap>
         </Pad>
       ) : (
-        <Pad cols={2} className="gm-ca-pad">
-          <Heads />
-          {ROWS.map((s) => (
-            <Fragment key={s}>
-              {(['n', 'y'] as const).map((side) => {
-                const r: Reply = `${side}${s}`;
-                return (
-                  <Tap key={r} className={`gm-ca-${r}`} disabled={!asking} look={v.reply === r ? 'on' : undefined} onTap={() => give(r)} aria-label={`${side === 'y' ? '찾았다' : '놓쳤다'}, ${SURE[s]}`}>
-                    {SURE[s]}
-                  </Tap>
-                );
-              })}
-            </Fragment>
-          ))}
-        </Pad>
+        <Scale className="gm-pad">
+          {(r) => (
+            <Tap key={r} className={`gm-ca-${r}`} disabled={!asking} look={v.reply === r ? 'on' : undefined} onTap={() => give(r)} aria-label={`${sideName(r)}, ${SURE[sureness(r)]}`}>
+              <Key r={r} />
+            </Tap>
+          )}
+        </Scale>
       )}
     </div>
   );
 }
 
-/** What the two columns mean: an empty place, a hamster in its place. */
-const Heads = () => (
+const sideName = (r: Reply) => (saysFound(r) ? '찾았다' : '놓쳤다');
+
+/** The eight degrees in one row: 놓쳤다 on the left, 찾았다 on the right, the sure ones outside. */
+function Scale({ children, className = '' }: { children: (r: Reply) => ReactNode; className?: string }) {
+  return (
+    <div className={`gm-ca-pad ${className}`}>
+      {[SCALE.slice(0, 4), SCALE.slice(4)].map((side) => (
+        <div key={side[0]} className="gm-ca-side">
+          <div className="gm-ca-head">
+            <i>{saysFound(side[0]) && <HamFace />}</i>
+            {sideName(side[0])}
+          </div>
+          <div className="gm-ca-keys">{side.map(children)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const Key = ({ r }: { r: Reply }) => (
   <>
-    <div className="gm-ca-head">
-      <i />
-      놓쳤다
-    </div>
-    <div className="gm-ca-head">
-      <i>
-        <HamFace />
-      </i>
-      찾았다
-    </div>
+    <i className="gm-ca-knob" />
+    <span>{SURE[sureness(r)].replace(' ', '\n')}</span>
   </>
 );
 
@@ -275,15 +277,15 @@ const Guide = () => (
         <figcaption>③ 빨강은 찾았다, 파랑은 놓쳤다</figcaption>
       </figure>
     </div>
-    <p>빨강을 먼저, 다음에 파랑을 답해요. 위쪽일수록 확실하다는 뜻이에요.</p>
-    <div className="gm-ca-pad gm-ca-sample" aria-hidden>
-      <Heads />
-      {ROWS.map((s) => (
-        <Fragment key={s}>
-          <span className={`gm-ca-n${s}`}>{SURE[s]}</span>
-          <span className={`gm-ca-y${s}`}>{SURE[s]}</span>
-        </Fragment>
-      ))}
+    <p>빨강을 먼저, 다음에 파랑을 답해요. 바깥쪽일수록 확실하다는 뜻이에요.</p>
+    <div aria-hidden>
+      <Scale className="gm-ca-sample">
+        {(r) => (
+          <span key={r} className={`gm-tap gm-ca-${r}`}>
+            <Key r={r} />
+          </span>
+        )}
+      </Scale>
     </div>
     <p>점수는 찾았다와 놓쳤다가 맞았는지만 봐요. 끝나면 확실하다고 한 답이 덜 확실한 답보다 얼마나 더 맞았는지 ‘확신 점검’으로 알려 드려요.</p>
   </>
@@ -308,7 +310,7 @@ const game: GameModule = {
     '많이 나오면 반대로 비어 있는 곳을 기억해요.',
     '고양이는 색이 나올 때까지 보지 않아도 돼요.',
     '색이 나오면 바로 ‘빨강 있음, 파랑 없음’처럼 말로 정해 둬요.',
-    '느낌뿐일 때는 아래쪽 답을 골라요. 늘 아주 확실만 누르면 확신 점검을 할 수 없어요.',
+    '느낌뿐일 때는 가운데 쪽 답을 골라요. 늘 아주 확실만 누르면 확신 점검을 할 수 없어요.',
   ],
   source: '36칸, 20문제, 확신까지 답하는 방식은 공개된 안내를 따랐어요. 0.55초와 다른 시간은 응시 후기로 알려진 숫자이고, 1초라는 후기도 있어요.',
   Play,

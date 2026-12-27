@@ -45,6 +45,47 @@ export interface ChartOf {
   series: { name: string; v: string[]; line?: boolean }[];
 }
 
+/** Two values and their mean on a line, the picture of 가중평균법: the two parts are the two distances turned round. */
+export interface Lever {
+  k: 'lever';
+  ends: [NamedValue, NamedValue];
+  mid: NamedValue;
+  gaps: [string, string];
+  parts: [string, string];
+  /** where the mean lies between the ends, in percent */
+  at: number;
+}
+/** `n` may be empty */
+export interface NamedValue {
+  n: Rich;
+  v: Rich;
+}
+
+/** The quick way to the answer (속산 풀이), written for this app; it comes with the number-changed questions. */
+export interface Quick {
+  /** names out of src/content/methods.json, the main method first */
+  ways: string[];
+  /** which choices are possible at all, seen before calculating */
+  sift?: Rich;
+  steps: (Rich | Lever | Block)[];
+  /** of a question about statements: how to test each of them, the cheap ones first */
+  tests?: QuickTest[];
+  tip?: Rich;
+}
+export interface QuickTest {
+  /** the mark it stands under, "②" or "ㄴ" */
+  m: string;
+  t: Rich;
+  /** the statement is true */
+  ok: boolean;
+  /** it is (one of) what the question asks for */
+  hit?: boolean;
+  /** choices that this excludes, "①, ③" */
+  gone?: string;
+  /** now the answer is known */
+  end?: boolean;
+}
+
 export interface TableOf<K> {
   k: K;
   title?: Rich;

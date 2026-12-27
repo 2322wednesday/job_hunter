@@ -8,8 +8,12 @@
   run.py show  <id> [k]…             versions as text, with answer and solution (0 = the book)
   run.py blind <k> <id>…             version k without answer and solution, to be solved by somebody else
   run.py key   <k> <id>…             the right answers of version k
-  run.py json  [--hide] [<module.py>|<id>]…   all versions as JSON, for scripts/pack/twins.mjs and for programs that solve
-                                     them (--hide: without answers and solutions)
+  run.py quick <id> [k]…             only the quick solutions, below question and answer (0 = the book)
+  run.py json  [--hide] [<module.py>|<id>]…   all versions as JSON, for programs that solve them (--hide: without answers
+                                     and solutions)
+  run.py json --quick …              {"versions": …, "quick": …} for scripts/pack/twins.mjs: with the quick solutions, also those
+                                     with the numbers of the book
+  run.py check --quick …             also names the questions that have no quick solution yet
 """
 import importlib.util
 import json
@@ -123,7 +127,30 @@ def show(q, shared=None, answers=True):
             out += ['  tip', *lines(q['tip'], '    ')]
         if q.get('note'):
             out += [f"  note: {q['note']}"]
+        if q.get('quick'):
+            out += quick_lines(q['quick'])
     return '\n'.join(out)
+
+
+def quick_lines(x):
+    out = [f"  ⚡ {' · '.join(x['ways'])}"]
+    if x.get('sift'):
+        out += [f"    보기 먼저: {x['sift']}"]
+    n = 0
+    for b in x['steps']:
+        if isinstance(b, str):
+            n += 1
+            out += [f'    {n}. {b}']
+        elif b['k'] == 'lever':
+            (a, c), m = b['ends'], b['mid']
+            out += [f"       {a['n']} {a['v']} ──{b['gaps'][0]}── {m['n']} {m['v']} ──{b['gaps'][1]}── {c['n']} {c['v']}   → {a['n']} : {c['n']} = {' : '.join(b['parts'])}"]
+        else:
+            out += [*lines([b], '       ')]
+    for t in x.get('tests', []):
+        out += [f"    {t['m']} {'○' if t['ok'] else '×'} {t['t']}{' ← 정답' if t.get('hit') else ''}{'  (' + t['gone'] + ' 탈락)' if t.get('gone') else ''}{'  ■ 여기서 끝' if t.get('end') else ''}"]
+    if x.get('tip'):
+        out += [f"    TIP {x['tip']}"]
+    return out
 
 
 def s(t):
@@ -174,6 +201,12 @@ def text(qid):
             print(k, '=', repr(q[k]))
 
 
+def alone(qid):
+    """a question that keeps its numbers, but has a quick solution"""
+    got, problems = kit.quick_alone(QUESTIONS[qid][0], kit.REGISTRY[qid]['quick'])
+    return [], [*problems], [], {'quick': got}
+
+
 def made(qid):
     """(versions, problems, warnings, facts), or None for a question that is skipped on purpose"""
     if qid not in QUESTIONS:
@@ -181,7 +214,7 @@ def made(qid):
     if qid not in kit.REGISTRY:
         return [], ['not written yet'], [], {}
     if not kit.REGISTRY[qid]['fn']:
-        return None
+        return alone(qid) if kit.REGISTRY[qid].get('quick') else None
     start = time.time()
     spec = kit.REGISTRY[qid]
     if gone := [i for i in spec['ids'] if i not in QUESTIONS]:
@@ -189,13 +222,13 @@ def made(qid):
     all_ = kit.make_all([QUESTIONS[i] for i in spec['ids']], spec)
     if len(all_) > 1:  # version 3 of all of them belongs together: scripts/pack/twins.mjs gives it one key
         for k, same in enumerate(zip(*(x[0] for x in all_)), 1):
-            joint = kit.dumps(same)
+            joint = kit.dumps([{f: x for f, x in v.items() if f != 'quick'} for v in same])
             for v in same:
                 v['joint'] = joint
     got = all_[spec['ids'].index(qid)]
     group = QUESTIONS[qid][0].get('group')
-    if group and (alone := [i for i, (q, _) in QUESTIONS.items() if q.get('group') == group and i.split('-')[0] == qid.split('-')[0] and i not in spec['ids'] and kit.REGISTRY.get(i, {'fn': 1})['fn']]):
-        got[2].append(f'{alone} is on the same table: write them together, @twin({qid!r}, {alone[0]!r}, …)')
+    if group and (apart := [i for i, (q, _) in QUESTIONS.items() if q.get('group') == group and i.split('-')[0] == qid.split('-')[0] and i not in spec['ids'] and kit.REGISTRY.get(i, {'fn': 1})['fn']]):
+        got[2].append(f'{apart} is on the same table: write them together, @twin({qid!r}, {apart[0]!r}, …)')
     if time.time() - start > 5:
         got[2].append(f'takes {time.time() - start:.0f} s: put need(…) before a long check(…)')
     return got
@@ -210,9 +243,9 @@ def all_made(ids):
 
 
 def main(argv):
-    if not argv or argv[0] not in ('text', 'pictures', 'check', 'show', 'blind', 'key', 'json'):
+    if not argv or argv[0] not in ('text', 'pictures', 'check', 'show', 'blind', 'key', 'quick', 'json'):
         sys.exit(__doc__)
-    cmd, args = argv[0], [a for a in argv[1:] if a not in ('--kept', '--hide')]
+    cmd, args, quick = argv[0], [a for a in argv[1:] if a not in ('--kept', '--hide', '--quick')], '--quick' in argv
     if cmd == 'text':
         for a in args:
             text(a)
@@ -234,8 +267,10 @@ def main(argv):
                 skipped += 1
                 continue
             versions, problems, warnings, facts = got
+            if quick and not facts.get('quick') and not problems:
+                warnings = [*warnings, 'no quick solution yet']
             bad += bool(problems)
-            print(f"{'✗' if problems else '✓'} {i}: {len(versions)} versions, {facts.get('sums', 0)} sums checked" + (f", answers {[v['choices'][v['answer'] - 1] for v in versions]}" if versions and '--hide' not in argv else ''))
+            print(f"{'✗' if problems else '✓'} {i}: {len(versions)} versions, {facts.get('sums', 0)} sums checked{', quick' if facts.get('quick') else ''}" + (f", answers {[v['choices'][v['answer'] - 1] for v in versions]}" if versions and '--hide' not in argv else ''))
             for p in problems:
                 print('    ✗', p)
             for w in warnings:
@@ -246,6 +281,23 @@ def main(argv):
                 print(f'    = {k} stays:', ' · '.join(where[:6]) + (f' … ({len(where)})' if len(where) > 6 else ''))
         print(f'{len(todo)} questions: {len(todo) - bad - skipped} fine, {skipped} skipped, {bad} with mistakes')
         sys.exit(bool(bad))
+    if cmd == 'quick':
+        ks = [int(a) for a in args if a.isdigit()]
+        for i, got in zip(ids, all_made(ids)):
+            if got is None or got[1]:
+                print(f'– {i}: skipped\n' if got is None else f'✗ {i}: {got[1]}\n')
+                continue
+            for k in ks or range(len(got[0]) + 1):
+                if k <= len(got[0]):
+                    v = got[0][k - 1] if k else {**QUESTIONS[i][0], 'quick': got[3].get('quick'), 'shared': QUESTIONS[i][1]}
+                    print(f"{'=' * 8} {i} {k}: {' '.join(v['stem'].split())}")
+                    tests = (v['quick'] or {}).get('tests')
+                    if not k and not tests or tests:  # what the statements are about
+                        print(*lines(v.get('shared'), '  '), *lines(v.get('body'), '  '), sep='\n')
+                    texts = [c if isinstance(c, str) else c.get('t') or c['alt'] for c in v['choices']]
+                    print('  ' + ('\n  ' if tests or len(''.join(texts)) > 90 else '  ').join(f"{'①②③④⑤'[j]} {t}{' ✓' if j == v['answer'] - 1 else ''}" for j, t in enumerate(texts)))
+                    print('\n'.join(quick_lines(v['quick'])) if v['quick'] else '  no quick solution yet', '\n')
+        return
     if cmd in ('show', 'blind', 'key'):
         ks = [int(a) for a in args if a.isdigit()]
         for i, got in zip(ids, all_made(ids)):
@@ -256,20 +308,25 @@ def main(argv):
                 if k > len(got[0]):
                     print(f'– {i}: has only {len(got[0])} versions\n')
                     continue
-                v = got[0][k - 1] if k else QUESTIONS[i][0]
+                v = got[0][k - 1] if k else {**QUESTIONS[i][0], 'quick': got[3].get('quick')}
                 if cmd == 'key':
                     print(i, k, v['answer'])
                 else:
                     shared = v.get('shared') if k else QUESTIONS[i][1]
                     print(f"{'=' * 16} {i} version {k}\n{show(v, shared, cmd == 'show')}\n")
         return
-    todo = sorted((i for i, x in kit.REGISTRY.items() if x['fn'] and (not ids or i in ids)), key=list(QUESTIONS).index)
-    out, bad = {}, []
+    todo = sorted((i for i, x in kit.REGISTRY.items() if (x['fn'] or quick and x.get('quick')) and (not ids or i in ids)), key=list(QUESTIONS).index)
+    out, ways, bad = {}, {}, []
     for i, got in zip(todo, all_made(todo)):
-        out[i] = got[0]
+        if got[0]:
+            out[i] = got[0] if quick else [{k: x for k, x in v.items() if k != 'quick'} for v in got[0]]
+        if got[3].get('quick'):
+            ways[i] = got[3]['quick']
         bad += [f'{i}: {p}' for p in got[1]]
     if bad:
         sys.exit('\n'.join(bad))
+    if quick:
+        return json.dump({'versions': out, 'quick': ways}, sys.stdout, ensure_ascii=False)
     if '--hide' in argv:
         out = {i: [{k: x for k, x in v.items() if k not in ('answer', 'sol', 'tip', 'fix', 'note', 'joint')} for v in vs] for i, vs in out.items()}
     json.dump(out, sys.stdout, ensure_ascii=False)

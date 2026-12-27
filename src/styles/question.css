@@ -643,8 +643,34 @@
 }
 
 /* solutions */
-.sol > * + * {
+.sol > * + *,
+.sol-book > * + * {
   margin-top: 0.6em;
+}
+.sol-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+}
+.sol-more-do {
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.sol-more > svg:last-child {
+  transition: transform 0.15s ease;
+}
+.sol-more[aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
 }
 .sol-tip {
   padding: 12px 14px;
@@ -672,6 +698,294 @@
 .remark > svg {
   flex: none;
   margin-top: 0.25em;
+}
+
+/* 속산 풀이 (components/QuickWay) */
+.qw {
+  padding: 13px 14px 14px;
+  border: 1.5px solid var(--apt);
+  border-radius: 14px;
+  background: var(--card);
+}
+.qw > * + * {
+  margin-top: 10px;
+}
+.qw-h {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 1.02em;
+  font-weight: 800;
+}
+.qw-h > svg {
+  color: var(--apt-ink);
+}
+/* names of methods: the row takes the margin that their 44 px need */
+.qw-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  margin: 0 0 -8px;
+}
+.qw > .qw-ways {
+  margin-top: 0;
+}
+.qw-way {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--apt-ink);
+}
+.qw-way > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: var(--apt-soft);
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.qw-way svg {
+  opacity: 0.75;
+}
+.qw-sift {
+  padding-left: 11px;
+  border-left: 3px solid var(--apt);
+}
+.qw-sift > b {
+  margin-right: 2px;
+  color: var(--apt-ink);
+}
+.qw-steps > * + * {
+  margin-top: 8px;
+}
+.qw-step {
+  display: flex;
+  gap: 9px;
+}
+.qw-step > p {
+  flex: 1;
+  min-width: 0;
+}
+.qw-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  margin-top: 0.3em;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.8em;
+  font-weight: 750;
+  line-height: 1;
+}
+.qw-tip {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--apt-soft);
+  font-size: 0.93em;
+  line-height: 1.55;
+}
+.qw-tip > b {
+  flex: none;
+  color: var(--apt-ink);
+  font-size: 0.86em;
+  line-height: 1.8;
+  letter-spacing: 0.04em;
+}
+
+/* the statements, one line each */
+.qw-tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.qw-tests li {
+  display: flex;
+  gap: 7px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+}
+.qw-tests li:first-child {
+  border-top: 0;
+}
+.qw-tests li.hit {
+  margin: 0 -8px;
+  padding: 8px;
+  border-color: transparent;
+  border-radius: 10px;
+  background: var(--ok-soft);
+}
+.qw-tests li.hit + li {
+  border-color: transparent;
+}
+.qw-m {
+  flex: none;
+  min-width: 1.1em;
+  font-weight: 700;
+}
+.qw-ox {
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  margin-top: 0.3em;
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.qw-ox.o {
+  stroke: var(--ok-ink);
+}
+.qw-ox.x {
+  stroke: var(--bad-ink);
+}
+.qw-t {
+  flex: 1;
+  min-width: 0;
+}
+.qw-gone {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--ink-3);
+  font-size: 0.88em;
+  font-weight: 650;
+}
+.qw-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok-ink);
+  font-size: 0.88em;
+  font-weight: 700;
+}
+.qw-end::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-2);
+}
+.qw-tests.rest {
+  color: var(--ink-3);
+  font-size: 0.93em;
+}
+.qw-tests.rest .qw-ox {
+  opacity: 0.75;
+}
+
+/* 가중평균법: two values, their mean, the distances */
+.lv {
+  padding: 10px 12px 9px;
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.9em;
+  line-height: 1.35;
+}
+.lv-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lv-ends > span:last-child {
+  text-align: right;
+}
+.lv-name {
+  margin-right: 4px;
+  color: var(--ink-2);
+}
+.lv-line {
+  position: relative;
+  height: 3px;
+  margin: 15px 6px 13px;
+  border-radius: 2px;
+  background: var(--ink-3);
+}
+.lv-line > * {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.lv-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+.lv-mean {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--apt);
+  box-shadow: 0 0 0 2px var(--surface);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.lv-gap {
+  min-width: 1.6em;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 750;
+  text-align: center;
+}
+.lv-mid {
+  position: relative;
+  height: 1.4em;
+  margin: 0 6px;
+}
+.lv-mid > span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--apt-ink);
+}
+.lv-mid .lv-name {
+  color: inherit;
+}
+.lv-eq {
+  white-space: nowrap;
+}
+.lv-parts {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--line-2);
+  text-align: center;
+}
+
+/* what a method is */
+.qw-about .qw-label {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--apt-ink);
+  font-size: 13px;
+  font-weight: 750;
+}
+.qw-ex {
+  padding: 12px 14px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+.qw-ex > .qw-steps {
+  margin-top: 9px;
+}
+.qw-ex .qw-n,
+.qw-ex .lv {
+  background: var(--card);
+}
+.qw-ex .lv-gap {
+  background: var(--card);
+}
+.qw-ex .lv-mean {
+  box-shadow: 0 0 0 2px var(--card);
 }
 
 /* formulas (lib/latex.ts subset) */

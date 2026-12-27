@@ -1,7 +1,7 @@
 // Twins: a question with other numbers, for solving it again when its answer is still in the memory (docs/TWINS.md).
 // One file for all books, written by scripts/pack/twins.mjs: the words once, with holes, and the values of every
 // version. Also used by that script, so: explicit .ts imports, erasable TypeScript only.
-import type { Block, ChartOf, Choice, Question } from '../types/question.ts';
+import type { Block, ChartOf, Choice, Question, Quick } from '../types/question.ts';
 import { PackError } from './format.ts';
 
 /** What a version replaces. */
@@ -17,6 +17,8 @@ export interface TwinText {
   tip?: Block[];
   fix?: string;
   note?: string;
+  /** no part of what a version is known by: an answer stays with its numbers when their quick solution is corrected */
+  quick?: Quick;
 }
 
 /** Versions whose texts differ only in their numbers. */
@@ -36,6 +38,8 @@ export interface TwinFile {
   title: string;
   /** question id → its versions */
   questions: Record<string, TwinForm[]>;
+  /** question id → the quick solution with the printed numbers */
+  quick?: Record<string, Quick>;
 }
 
 /** stands beside the ids of the packs in the list of the repository */
@@ -143,7 +147,7 @@ const made = new WeakMap<Question, WeakMap<TwinForm['rows'][number], Question>>(
  * The question with the numbers of version `key`; 0 or nothing = as printed. undefined: that version is not on this
  * phone. The same object every time, as long as the library is the same.
  */
-export function withNumbers<Q extends Question & { shared?: Block[]; twin?: number; gone?: true }>(q: Q, twins: Twins, key: number | undefined): Q | undefined {
+export function withNumbers<Q extends Question & { shared?: Block[]; quick?: Quick; twin?: number; gone?: true }>(q: Q, twins: Twins, key: number | undefined): Q | undefined {
   if (!key) return q;
   for (const form of twins.get(q.id) ?? []) {
     const row = form.rows.find((r) => r[0] === key);
@@ -152,7 +156,7 @@ export function withNumbers<Q extends Question & { shared?: Block[]; twin?: numb
     if (have) return have as Q;
     const { choices, graphs, ...text } = read(form, row);
     // nothing of the printed text stays beside the new one: it would show the old numbers
-    const next: Q = { ...q, body: undefined, shared: undefined, tip: undefined, fix: undefined, note: undefined, ...text, choices: choices.map((t, i) => (graphs ? { chart: graphs[i], alt: t } : { t })), answer: row[1], twin: key, ...(form.old && { gone: true as const }) };
+    const next: Q = { ...q, body: undefined, shared: undefined, tip: undefined, fix: undefined, note: undefined, quick: undefined, ...text, choices: choices.map((t, i) => (graphs ? { chart: graphs[i], alt: t } : { t })), answer: row[1], twin: key, ...(form.old && { gone: true as const }) };
     if (!made.has(q)) made.set(q, new WeakMap());
     made.get(q)!.set(row, next);
     return next;
@@ -164,11 +168,23 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 
 const isChart = (g: unknown): boolean => isObj(g) && g.k === 'chart' && Array.isArray(g.x) && Array.isArray(g.series) && g.series.length > 0 && g.series.every((s) => isObj(s) && Array.isArray(s.v) && s.v.length === (g.x as unknown[]).length);
 
+const isTexts = (v: unknown, n?: number): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string') && (n === undefined || v.length === n);
+const isLever = (b: Record<string, unknown>): boolean => Array.isArray(b.ends) && b.ends.length === 2 && [...b.ends, b.mid].every((x) => isObj(x) && isTexts([x.n, x.v])) && isTexts(b.gaps, 2) && isTexts(b.parts, 2) && typeof b.at === 'number';
+
+/** a quick solution that the app can draw */
+const isQuick = (q: unknown): boolean =>
+  isObj(q) &&
+  isTexts(q.ways) &&
+  Array.isArray(q.steps) &&
+  q.steps.every((s) => typeof s === 'string' || (isObj(s) && typeof s.k === 'string' && (s.k !== 'lever' || isLever(s)))) &&
+  (q.tests === undefined || (Array.isArray(q.tests) && q.tests.every((t) => isObj(t) && isTexts([t.m, t.t]) && typeof t.ok === 'boolean')));
+
 const sound = (t: TwinText, answer: number): boolean =>
   typeof t.stem === 'string' &&
   Array.isArray(t.sol) &&
   t.choices.length >= 2 &&
   t.choices.every((c) => typeof c === 'string') &&
+  (t.quick === undefined || isQuick(t.quick)) &&
   (t.graphs === undefined || (Array.isArray(t.graphs) && t.graphs.length === t.choices.length && t.graphs.every(isChart))) &&
   Number.isInteger(answer) &&
   answer >= 1 &&
@@ -180,7 +196,7 @@ export const isTwinStart = (head: Uint8Array): boolean => new TextDecoder().deco
 /** Checks a file completely (one bad version would keep a question from opening); throws PackError with a message for
  *  the learner. */
 export function decodeTwins(buf: ArrayBuffer): TwinFile {
-  const broken = new PackError('숫자를 바꾼 문제 파일이 깨졌어요. 다시 받아 주세요.');
+  const broken = new PackError('숫자 바꾼 문제와 속산 풀이가 든 파일이 깨졌어요. 다시 받아 주세요.');
   let raw: unknown;
   try {
     raw = JSON.parse(new TextDecoder().decode(buf));
@@ -198,5 +214,6 @@ export function decodeTwins(buf: ArrayBuffer): TwinFile {
   } catch {
     throw broken;
   }
+  if (raw.quick !== undefined && !(isObj(raw.quick) && Object.values(raw.quick).every(isQuick))) throw broken;
   return file;
 }

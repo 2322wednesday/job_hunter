@@ -87,6 +87,14 @@ describe('versions with other numbers', () => {
     const q = withNumbers({ ...printed, body: [{ k: 'p', t: '책의 숫자 3' }], tip: [{ k: 'p', t: '3' }], note: '3' }, new Map([['x-1', forms]]), 8)!;
     expect([q.body, q.tip, q.note]).toEqual([undefined, undefined, undefined]);
   });
+  it('bring their own quick solution, or none', () => {
+    const quick = (n: number) => ({ ways: ['비례식'], steps: [`${n} ÷ 3 = **${n / 3}개**`], tip: '한 사람 몫을 먼저 봐요.' });
+    const twins = new Map([['x-1', packTwins([version(7, text(12, '는', { quick: quick(12) })), version(8, text(15, '는'))])]]);
+    const book = { ...printed, quick: quick(9) };
+    expect(withNumbers(book, twins, 7)!.quick).toEqual(quick(12));
+    expect(withNumbers(book, twins, 8)!.quick).toBeUndefined(); // never the one with the printed numbers
+    expect(withNumbers(book, twins, 0)!.quick).toEqual(quick(9));
+  });
   it('stay on the phone while an answer hangs on them, but are not asked again', () => {
     const before = { file: { questions: { 'x-1': forms } } };
     const file = { questions: { 'x-1': packTwins([all[1]]), 'x-2': forms } }; // 8 is still there, 7 is corrected away
@@ -130,6 +138,16 @@ describe('the file', () => {
     ];
     for (const b of bad) expect(() => decodeTwins(bytes(b)), JSON.stringify(b).slice(0, 80)).toThrow(/깨졌/);
     expect(() => decodeTwins(bytes({ ...file, format: 'jobhunter.twins.v2' }))).toThrow(/업데이트/);
+    // the quick solutions, those of the printed numbers and those of a version
+    const lever = { k: 'lever', ends: [{ n: '가', v: '1' }, { n: '나', v: '4' }], mid: { n: '', v: '2' }, gaps: ['1', '2'], parts: ['2', '1'], at: 33 };
+    const good = { ways: ['비례식'], steps: ['하나', lever, { k: 'table', rows: [['1']] }], tests: [{ m: '①', t: '봐요', ok: true }] };
+    const inVersion = (quick: unknown) => ({ ...file, quick: undefined, questions: { 'x-1': packTwins([version(7, text(12, '은', { quick } as Partial<TwinText>))]) } });
+    expect(decodeTwins(bytes({ ...file, quick: { 'x-1': good } })).quick).toEqual({ 'x-1': good });
+    expect(() => decodeTwins(bytes(inVersion(good)))).not.toThrow();
+    for (const q of [null, [], { steps: [] }, { ...good, ways: '비례식' }, { ...good, steps: [3] }, { ...good, steps: [{ ...lever, ends: [lever.ends[0]] }] }, { ...good, steps: [{ ...lever, at: '33' }] }, { ...good, tests: [{ m: '①', t: '봐요' }] }]) {
+      expect(() => decodeTwins(bytes({ ...file, quick: { 'x-1': q } })), JSON.stringify(q)).toThrow(/깨졌/);
+      expect(() => decodeTwins(bytes(inVersion(q))), JSON.stringify(q)).toThrow(/깨졌/);
+    }
     expect(() => decodeTwins(bytes('{'))).toThrow(PackError);
   });
 });

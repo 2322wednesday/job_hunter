@@ -150,11 +150,12 @@ const REASONS = ['글자나 숫자가 달라요', '표나 그림이 이상해요
 /** nothing to compare with the book */
 const REASONS_TWIN = ['글자나 숫자가 이상해요', '표나 그림이 이상해요'];
 const REASONS_SOL = ['정답이 이상해요', '해설이 이상해요'];
+const REASON_QUICK = '속산 풀이가 이상해요';
 
 /** reports that were typed but not sent: a tap beside the sheet or the end of the time closes it */
 const drafts = new Map<string, { picked: string[]; text: string }>();
 
-function ReportForm({ q: { id: qid, twin }, revealed, onClose }: { q: LibQuestion; revealed: boolean; onClose: () => void }) {
+function ReportForm({ q: { id: qid, twin, quick }, revealed, onClose }: { q: LibQuestion; revealed: boolean; onClose: () => void }) {
   const key = `${qid}/${twin ?? 0}`;
   const [picked, setPicked] = useState<string[]>(() => drafts.get(key)?.picked ?? []);
   const [text, setText] = useState(() => drafts.get(key)?.text ?? '');
@@ -180,7 +181,7 @@ function ReportForm({ q: { id: qid, twin }, revealed, onClose }: { q: LibQuestio
         무엇이 잘못됐나요?
       </SheetHead>
       <div className="pl-reasons">
-        {[...(twin ? REASONS_TWIN : REASONS), ...(revealed ? REASONS_SOL : [])].map((r) => {
+        {[...(twin ? REASONS_TWIN : REASONS), ...(revealed ? REASONS_SOL : []), ...(revealed && quick ? [REASON_QUICK] : [])].map((r) => {
           const on = picked.includes(r);
           return (
             <button key={r} type="button" className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setPicked(on ? picked.filter((x) => x !== r) : [...picked, r])}>

@@ -89,8 +89,8 @@ describe('the one line', () => {
   });
   it('calls the number-changed questions by their name when nothing else waits', () => {
     const only = updatesOf([row('twins')], [], []);
-    expect(noticeOf({ ...base, updates: only })?.text).toBe('숫자를 바꾼 문제를 받을 수 있어요');
-    expect(noticeOf({ ...base, updates: updatesOf([row('twins', 2)], [], [], { version: 1 }) })?.text).toBe('숫자를 바꾼 문제를 새로 받을 수 있어요');
+    expect(noticeOf({ ...base, updates: only })?.text).toBe('속산 풀이와 숫자 바꾼 문제를 받을 수 있어요');
+    expect(noticeOf({ ...base, updates: updatesOf([row('twins', 2)], [], [], { version: 1 }) })?.text).toBe('속산 풀이와 숫자 바꾼 문제가 새로 나왔어요');
     expect(noticeOf({ ...base, updates: [...waiting, ...only] })?.text).toMatch(/문제팩 2개/);
   });
   it('knows nothing of updates without a connection', () => expect(noticeOf({ ...base, connected: false, updates: waiting })).toBeNull());

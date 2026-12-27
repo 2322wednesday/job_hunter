@@ -99,7 +99,7 @@ export function noticeOf({ sample, connected, meta, updates, job, today, now }: 
     if (meta.expires && diffDays(today, meta.expires.day) <= EXPIRY_NOTICE) list.push({ kind: 'expiry', text: expiryText(meta.expires.day, today), hide: true });
     const wanted = updates.filter((u) => !u.removed);
     const fresh = wanted.filter((u) => u.from === undefined).length;
-    const text = wanted.every((u) => isTwins(u.row)) ? `숫자를 바꾼 문제를 ${fresh ? '' : '새로 '}받을 수 있어요` : fresh === wanted.length ? `새 문제팩 ${fresh}개가 있어요` : `문제팩 ${wanted.length}개를 새로 받을 수 있어요`;
+    const text = wanted.every((u) => isTwins(u.row)) ? `속산 풀이와 숫자 바꾼 문제${fresh ? '를 받을 수 있어요' : '가 새로 나왔어요'}` : fresh === wanted.length ? `새 문제팩 ${fresh}개가 있어요` : `문제팩 ${wanted.length}개를 새로 받을 수 있어요`;
     if (wanted.length) list.push({ kind: 'update', text, hide: true });
   }
   if (sample) list.push({ kind: 'sample', text: '맛보기 문제뿐이에요 · 문제팩 받기', hide: true });

@@ -120,9 +120,15 @@ export interface Tied {
   after?: TextToken;
 }
 
+/** For the screen: a line never ends with an operator, and a short ratio stays whole ("360 ÷ 5 / × 4 / = 288g", "5 : 4"). */
+export function sums(s: string): string {
+  return s.replace(/(?<=[\d%]) : (?=\d)/g, '\u00a0:\u00a0').replace(/(?<=(?:^|\s)[=≒×÷+−→]) (?=\S)/g, '\u00a0');
+}
+
 /**
  * For the screen: a formula together with the characters that touch it (a particle, a unit, a bracket), to be drawn on
- * one line. Browsers may always break next to an inline block, whatever character stands there.
+ * one line. Browsers may always break next to an inline block, whatever character stands there, a no-break space too:
+ * the word before that is taken along.
  */
 export function tie(tokens: RichToken[]): (RichToken | Tied)[] {
   const out: (RichToken | Tied)[] = [];
@@ -138,7 +144,7 @@ export function tie(tokens: RichToken[]): (RichToken | Tied)[] {
     if (t.k !== 'math') return void out.push(t);
     const prev = out[out.length - 1];
     const next = tokens[i + 1];
-    const a = prev?.k === 'text' ? (/\S{1,8}$/.exec(prev.s)?.[0] ?? '') : '';
+    const a = prev?.k === 'text' ? (/(?:[^\s]{1,3}\u00a0)*\S{0,8}$/.exec(prev.s)?.[0] ?? '') : '';
     const z = next?.k === 'text' ? (/^\S{1,8}/.exec(next.s)?.[0] ?? '') : '';
     if (a) {
       const p = out.pop() as TextToken;

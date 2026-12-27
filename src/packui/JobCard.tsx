@@ -34,13 +34,13 @@ export function JobCard({ job }: { job: Job }) {
   const failed = job.items.some((i) => i.state === 'error');
   const changed = done.some((i) => isTwins(i.row ?? i));
   const packs = done.filter((i) => !isTwins(i.row ?? i)).length;
-  const CHANGED = '숫자를 바꾼 문제';
+  const CHANGED = ['숫자 바꾼 문제', '속산 풀이'];
   const them = (what: string) => `${what}${josa(what, '을/를')}`;
-  const all = them(job.items.every((i) => isTwins(i.row ?? i)) ? CHANGED : '문제팩');
+  const all = them(job.items.every((i) => isTwins(i.row ?? i)) ? CHANGED.join('와 ') : '문제팩');
   const title = job.running
     ? `${all} ${remote ? '받고' : '넣고'} 있어요`
     : done.length
-      ? `${them([packs ? `문제팩 ${packs}개` : '', changed ? CHANGED : ''].filter(Boolean).join('와 '))} ${remote ? '받았어요' : '넣었어요'}`
+      ? `${them([packs ? `문제팩 ${packs}개` : '', ...(changed ? [CHANGED.join(packs ? ', ' : '와 ')] : [])].filter(Boolean).join(', '))} ${remote ? '받았어요' : '넣었어요'}`
       : failed
         ? `${all} ${remote ? '받지' : '넣지'} 못했어요`
         : `${remote ? '받기' : '넣기'}를 멈췄어요`;
@@ -62,7 +62,12 @@ export function JobCard({ job }: { job: Job }) {
           </li>
         ))}
       </ul>
-      {asked && changed && <p className="small muted">전에 푼 계산·자료해석·수열 문제가 다시 나오면 숫자와 정답이 바뀌어 있어요. 푸는 방법은 같아요.</p>}
+      {changed && (
+        <p className="small muted">
+          계산·자료해석·수열 문제의 풀이에 빠르게 푸는 방법이 먼저 나와요.
+          {asked && ' 전에 푼 문제가 다시 나오면 숫자와 정답이 바뀌어 있고, 푸는 방법은 같아요.'}
+        </p>
+      )}
       {job.running ? (
         <>
           <p className="small muted">다른 화면을 봐도 계속 {remote ? '받아요' : '넣어요'}. 휴대폰을 잠그거나 앱을 나가면 멈출 수 있어요.</p>

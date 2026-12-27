@@ -144,6 +144,49 @@ def _side(toks, right):
     return None
 
 
+def _ratio(toks, right):
+    """the values of the ratio at the sign, "20분 : 12분 : 8분"; None: none there, or not only values"""
+    toks = [t for t in toks if t[0] != ' ']
+    parts, now = [], []
+    for t in toks if right else reversed(toks):
+        if t == ('x', ':'):
+            parts.append(now)
+            now = []
+        elif t[0] in 'nof%;u' or t[1] in '()':
+            now.append(t)
+        else:
+            break
+    parts.append(now)
+    if len(parts) < 2:
+        return None
+    out = []
+    for i, p in enumerate(parts):
+        p = [t for t in (p if right else p[::-1]) if t[0] != 'u']
+        # the outermost term: what follows (or stands before) it may be a word of the sentence
+        found = _side(p, right) if i == len(parts) - 1 else (p, {_value(p, False)} - {None})
+        if not found or not found[1]:
+            return []
+        out.append(min(found[1]) if len(found[1]) == 1 else _value(found[0], False))
+    return out if right else out[::-1]
+
+
+def ratios(s, let=None):
+    """([(text, holds)] for "20 : 12 = 5 : 3", the text without them)"""
+    s = re.sub(rf'(?<![\d.])\d[\d,.]*(?=\s?칸)', ' ? ', s)  # "1칸 = 8분" is no equation
+    out, rest = [], s
+    for m in re.finditer(r'(?:[^=≒→.]|(?<=\d)\.(?=\d))*:[^=≒→]*(?:[=≒][^=≒→]*:[^=≒→]*)+', s):
+        sides = re.split('[=≒]', m[0])
+        near = '≒' in m[0]
+        for a, b in zip(sides, sides[1:]):
+            x, y = _ratio(_tokens(a, let or {}), False), _ratio(_tokens(b, let or {}), True)
+            if x is None or y is None or not x or not y:
+                continue
+            same = len(x) == len(y) and all(abs(p * y[0] - q * x[0]) <= (F(3, 100) * abs(p * y[0]) if near else 0) for p, q in zip(x, y))
+            out.append((f'{a.strip()} = {b.strip()}'[-60:], same))
+        rest = rest.replace(m[0], ' ? '.join(re.sub(r'[=≒]', ' ', m[0]).split('=')))
+    return out, rest
+
+
 def equations(s, let=None):
     """[(text, holds)] for each pair of neighbours in a chain of equations. let = {'x': value of the unknown}"""
     toks = _tokens(s, let or {})

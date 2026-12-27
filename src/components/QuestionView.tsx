@@ -1,11 +1,12 @@
 // One question as the learner sees it: question sentence, shared passage, body, choices.
-import { memo, useState, type CSSProperties } from 'react';
+import { memo, useId, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { AssetInfo, Choice } from '../types/question';
-import { useLibrary, type LibQuestion } from '../pack/library';
+import { SAMPLE_ID, useLibrary, type LibQuestion } from '../pack/library';
 import { richPlain } from '../lib/rich';
 import { Blocks, PackId, PackImage, Zoom } from './Blocks';
 import { Chart } from './Chart';
 import { Icon } from './Icon';
+import { QuickWay } from './QuickWay';
 import { Rich } from './Rich';
 
 export const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧'];
@@ -115,18 +116,53 @@ export function Choices({ q, pick, onPick, struck = [], onStrike, reveal }: Choi
   );
 }
 
-/** The solution: the book's explanation and its tips. */
+/** Whoever opens the solution of the book below a quick one finds it open with the next question, too, until the app is
+ *  closed. */
+let bookOpen = false;
+const watching = new Set<() => void>();
+function showBook(open: boolean) {
+  bookOpen = open;
+  for (const f of watching) f();
+}
+const useBookOpen = () =>
+  useSyncExternalStore(
+    (f) => {
+      watching.add(f);
+      return () => void watching.delete(f);
+    },
+    () => bookOpen,
+  );
+
+/** The solution: the quick way first, where there is one, then the book's explanation and its tips. */
 export const Solution = memo(function Solution({ q }: { q: LibQuestion }) {
+  const open = useBookOpen();
+  const id = useId();
+  const name = q.pack === SAMPLE_ID ? '기본 풀이' : '교재 풀이';
   return (
     <PackId.Provider value={q.pack}>
       <div className="sol">
-        <Blocks blocks={q.sol} />
-        {q.tip && q.tip.length > 0 && (
-          <div className="sol-tip">
-            <div className="sol-tip-h">
-              <Icon name="bolt" size={16} /> 빠른 풀이
-            </div>
-            <Blocks blocks={q.tip} />
+        {q.quick && (
+          <>
+            <QuickWay quick={q.quick} />
+            <button type="button" className="sol-more" aria-expanded={open} aria-controls={id} onClick={() => showBook(!open)}>
+              <Icon name="book" size={18} />
+              <span className="grow">{name}</span>
+              <span className="sol-more-do">{open ? '접기' : '펼치기'}</span>
+              <Icon name="down" size={18} />
+            </button>
+          </>
+        )}
+        {(open || !q.quick) && (
+          <div className="sol-book" id={id}>
+            <Blocks blocks={q.sol} />
+            {q.tip && q.tip.length > 0 && (
+              <div className="sol-tip">
+                <div className="sol-tip-h">
+                  <Icon name={q.quick ? 'book' : 'bolt'} size={16} /> {!q.quick ? '빠른 풀이' : q.pack === SAMPLE_ID ? '풀이 팁' : '교재 팁'}
+                </div>
+                <Blocks blocks={q.tip} />
+              </div>
+            )}
           </div>
         )}
         {q.note && <Remark text={q.note} title="참고" />}

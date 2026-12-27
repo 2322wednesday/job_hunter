@@ -8,7 +8,7 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { encodePack } from '../pack/format';
 import { decodeTwins, gist, twinKeys, withNumbers, type TwinFile } from '../pack/twins';
-import type { Block, Pack, Question } from '../types/question';
+import type { Block, Pack, Question, Quick } from '../types/question';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'jh-twins-'));
 afterAll(() => rmSync(dir, { recursive: true }));
@@ -87,13 +87,13 @@ const row = () => JSON.parse(readFileSync(path.join(dir, 'index.json'), 'utf8'))
 const shown = (f: TwinFile, id: string) => {
   const q = { ...QUESTIONS.find((x) => x.id === id)!, ...(/0[12]$/.test(id) && { shared: [table] }) };
   const twins = new Map(Object.entries(f.questions));
-  return twinKeys(twins, id).map((key) => withNumbers<Question & { twin?: number; shared?: Block[] }>(q, twins, key)!);
+  return twinKeys(twins, id).map((key) => withNumbers<Question & { twin?: number; shared?: Block[]; quick?: Quick }>(q, twins, key)!);
 };
 
 const SLOW = 60_000; // each of these starts other programs
 
 describe('the kit that changes the numbers', () => {
-  it.each(['test_kit.py', 'test_tables.py'])('passes its own tests: %s', { timeout: SLOW }, (file) => {
+  it.each(['test_kit.py', 'test_tables.py', 'test_quick.py'])('passes its own tests: %s', { timeout: SLOW }, (file) => {
     const r = spawnSync('python3', [`scripts/pack/twins/${file}`], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);
   });
@@ -155,7 +155,34 @@ describe('the file of number-changed questions', { timeout: SLOW }, () => {
     expect([broken.status, broken.stderr]).toEqual([1, expect.stringMatching(/is damaged/)]);
     rmSync(target);
   });
+  it('brings the quick solutions, also of a question that keeps its numbers', () => {
+    functions();
+    build();
+    const keys = shown(file(), 'xy-u1-03').map((x) => x.twin);
+    const version = file().version;
+    expect(file().quick).toBeUndefined();
+    functions(`, '24': a * b}, quick=quick('세트로 묶기', '[[a]]개씩 [[b]]상자 → [[a]] × [[b]] = **[[a * b]]개**', tip='한 상자가 한 세트예요.')`);
+    build();
+    const f = file();
+    expect(f.version).toBe(version + 1);
+    expect(f.quick).toEqual({ 'xy-u1-03': { ways: ['세트로 묶기'], steps: ['6개씩 4상자 → 6 × 4 = **24개**'], tip: '한 상자가 한 세트예요.' } });
+    const all = shown(f, 'xy-u1-03');
+    expect(all.map((x) => x.twin)).toEqual(keys); // an answer that hangs on a version stays with it
+    for (const x of all) expect(x.quick?.steps).toEqual([expect.stringMatching(new RegExp(`= \\*\\*${right(x)}\\*\\*$`))]);
+    expect(shown(f, 'xy-u1-01')[0].quick).toBeUndefined();
+    // and one without versions
+    writeFileSync(path.join(dir, 'twins/xy/b.py'), `from kit import *\nskip('xy-u1-08', 'stays', quick('추세 읽기', '늘었다가 줄어요 → **[[right]]**', tip='부호부터 봐요.'))\n`);
+    writeFileSync(path.join(dir, 'twins/xy/a.py'), readFileSync(path.join(dir, 'twins/xy/a.py'), 'utf8').replace(VISITORS, ''));
+    const r = build();
+    expect(r.stderr).toMatch(/xy-u1-08/); // its versions are gone: said aloud
+    expect(file().quick?.['xy-u1-08']).toEqual({ ways: ['추세 읽기'], steps: ['늘었다가 줄어요 → **③**'], tip: '부호부터 봐요.' });
+    expect(file().questions['xy-u1-08']).toBeUndefined();
+    writeFileSync(path.join(dir, 'twins/xy/b.py'), '');
+    functions();
+    build();
+  });
   it('is not written with a mistake in it', () => {
+    const { version } = row();
     functions("}, sol=[tab([['가', '나'], ['다']])], new='x'");
     const crooked = build();
     expect([crooked.status, crooked.stderr]).toEqual([1, expect.stringMatching(/xy-u1-03: .*sol/)]);
@@ -165,6 +192,9 @@ describe('the file of number-changed questions', { timeout: SLOW }, () => {
     functions("}, sol='[[a + b]]개이다.'");
     const text = build();
     expect([text.status, text.stderr]).toEqual([1, expect.stringMatching(/xy-u1-03: .*not the text of the book/)]);
-    expect(row().version).toBe(3);
+    functions(`, '24': a * b}, quick=quick('세트로 묶기', '$\\\\nosuch{a}$ → **[[a * b]]개**')`);
+    const quick = build();
+    expect([quick.status, quick.stderr]).toEqual([1, expect.stringMatching(/xy-u1-03: .*nosuch/)]);
+    expect(row().version).toBe(version);
   });
 });

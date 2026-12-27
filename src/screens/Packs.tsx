@@ -136,7 +136,7 @@ function Waiting({ updates, wanted }: { updates: Update[]; wanted: Update[] }) {
             <div className="grow">
               <div className="h3">{u.row.title}</div>
               <div className="small muted num">
-                {u.from !== undefined ? `새 버전 ${u.row.version}` : isTwins(u.row) ? '다시 풀 때 숫자가 바뀌어요' : u.removed ? '지웠던 문제팩' : '새 문제팩'} · {u.row.questions}문제 · {formatBytes(u.row.bytes)}
+                {u.from !== undefined ? `새 버전 ${u.row.version}` : isTwins(u.row) ? '빠른 풀이와 새 숫자' : u.removed ? '지웠던 문제팩' : '새 문제팩'} · {u.row.questions}문제 · {formatBytes(u.row.bytes)}
               </div>
             </div>
             <button type="button" className="icon-btn" aria-label={`${u.row.title} 받기`} onClick={() => void fetchPacks([u.row])}>
@@ -216,7 +216,7 @@ function Installed({ packs }: { packs: InstalledPack[] }) {
             <div className="grow">
               <div className="h3">{twins.title}</div>
               <div className="small muted num">
-                {twins.questions}문제 · {formatBytes(twins.bytes)}
+                문제 {twins.questions}개{twins.quick > 0 && ` · 풀이 ${twins.quick}개`} · {formatBytes(twins.bytes)}
               </div>
               <div className="small muted num">
                 버전 {twins.version} · {whenKo(twins.installedAt, now)} 받음

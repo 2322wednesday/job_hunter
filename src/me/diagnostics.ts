@@ -109,7 +109,7 @@ async function packRows(): Promise<DiagRow[]> {
   if (status !== 'ready') return [{ label: '문제팩', value: '읽지 못했어요', ok: false }];
   const connected = await guard('저장소 연결', async () => [{ label: '저장소 연결', value: (await loadSource()) ? '연결됨' : '연결 안 됨' }]);
   if (!packs.length) return [{ label: '문제팩', value: `맛보기만 (${num(questions.size)}문제)` }, ...connected];
-  const changed = twinFile ? [{ label: '숫자 바꾼 문제', value: `버전 ${twinFile.version} · ${num(twinFile.questions)}문제 · ${formatBytes(twinFile.bytes)}` }] : [];
+  const changed = twinFile ? [{ label: '숫자 바꾼 문제', value: `버전 ${twinFile.version} · ${num(twinFile.questions)}문제 · 속산 풀이 ${num(twinFile.quick)}개 · ${formatBytes(twinFile.bytes)}` }] : [];
   return [...packs.map(packRow), ...changed, ...connected];
 }
 

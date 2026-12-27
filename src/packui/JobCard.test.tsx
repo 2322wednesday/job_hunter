@@ -22,24 +22,26 @@ const title = (items: JobItem[], running = false) => read(items, running).title;
 describe('the title of a download', () => {
   it('names what has come', () => {
     expect(title([item('aa', 'done'), item('bb', 'done')])).toBe('문제팩 2개를 받았어요');
-    expect(title([item(TWINS_ID, 'done')])).toBe('숫자를 바꾼 문제를 받았어요');
-    expect(title([item('aa', 'done'), item(TWINS_ID, 'done')])).toBe('문제팩 1개와 숫자를 바꾼 문제를 받았어요');
-    expect(title([item('aa', 'error'), item(TWINS_ID, 'done')])).toBe('숫자를 바꾼 문제를 받았어요');
+    expect(title([item(TWINS_ID, 'done')])).toBe('숫자 바꾼 문제와 속산 풀이를 받았어요');
+    expect(title([item('aa', 'done'), item(TWINS_ID, 'done')])).toBe('문제팩 1개, 숫자 바꾼 문제, 속산 풀이를 받았어요');
+    expect(title([item('aa', 'error'), item(TWINS_ID, 'done')])).toBe('숫자 바꾼 문제와 속산 풀이를 받았어요');
     expect(title([item('aa', 'done', false), item('bb', 'error', false)])).toBe('문제팩 1개를 넣었어요');
   });
   it('says what is on its way, and what did not work', () => {
     expect(title([item('aa', 'load'), item(TWINS_ID, 'wait')], true)).toBe('문제팩을 받고 있어요');
-    expect(title([item(TWINS_ID, 'load')], true)).toBe('숫자를 바꾼 문제를 받고 있어요');
-    expect(title([item(TWINS_ID, 'error')])).toBe('숫자를 바꾼 문제를 받지 못했어요');
+    expect(title([item(TWINS_ID, 'load')], true)).toBe('숫자 바꾼 문제와 속산 풀이를 받고 있어요');
+    expect(title([item(TWINS_ID, 'error')])).toBe('숫자 바꾼 문제와 속산 풀이를 받지 못했어요');
     expect(title([item('aa', 'stopped')])).toBe('받기를 멈췄어요');
   });
 });
 
 it('explains changed numbers to those who want them', () => {
-  const said = () => /숫자와 정답이 바뀌어 있어요/.test(read([item(TWINS_ID, 'done')]).text);
+  const said = (id = TWINS_ID) => /숫자와 정답이 바뀌어 있/.test(read([item(id, 'done')]).text);
+  const quick = (id: string) => /빠르게 푸는 방법/.test(read([item(id, 'done')]).text);
   const { settings } = useStore.getState();
-  expect(said()).toBe(true);
+  expect([said(), quick(TWINS_ID)]).toEqual([true, true]);
+  expect([said('aa'), quick('aa')]).toEqual([false, false]);
   useStore.setState({ settings: { ...settings, apt: { ...settings.apt, numbers: 'book' } } });
-  expect(said()).toBe(false);
+  expect([said(), quick(TWINS_ID)]).toEqual([false, true]);
   useStore.setState({ settings });
 });

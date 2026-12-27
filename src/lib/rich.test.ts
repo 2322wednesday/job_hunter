@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { glue, parseRich, richErrors, richPlain, tie } from './rich';
+import { glue, parseRich, richErrors, richPlain, sums, tie } from './rich';
 
 describe('inline markup', () => {
   it('reads bold, underline, formulas and line breaks', () => {
@@ -31,6 +31,19 @@ describe('inline markup', () => {
     expect(shown('https://example.com/a')).toBe('https://example.com/a');
     expect(shown('월별 방문객 (단위: 천 명)')).toBe('월별 방문객 (단위:\u00a0천\u00a0명)');
     expect(shown('(단위: 만 톤, 전년 같은 달과 견준 값)')).toBe('(단위: 만 톤, 전년 같은 달과 견준 값)');
+  });
+  it('breaks sums before an operator, and not inside a short ratio', () => {
+    const shown = (s: string) =>
+      tie(glue(parseRich(sums(s))))
+        .map((t) => (t.k === 'text' ? t.s : t.k === 'math' ? 'M' : t.k === 'tied' ? `[${t.before?.s ?? ''}M${t.after?.s ?? ''}]` : '/'))
+        .join('|')
+        .replaceAll('\u00a0', '~');
+    expect(shown('360 ÷ 5 × 4 = 288g')).toBe('360 ÷~5 ×~4 =~288g');
+    expect(shown('시간은 5 : 4 → 속력은 4 : 5')).toBe('시간은 5~:~4 →~속력은 4~:~5');
+    expect(shown('남자 : 여자 = 2 : 3')).toBe('남자 : 여자 =~2~:~3');
+    expect(shown('600 × $\\frac{8}{15}$ = 320명')).toBe('600 |[×~M]| =~320명');
+    expect(shown('1 − $\\frac{5}{35}$ = **$\\frac{6}{7}$**')).toBe('1 |[−~M]| |[=~M]');
+    expect(shown('A+ 등급 = 3명')).toBe('A+ 등급 =~3명');
   });
   it('never throws, and reports what is wrong', () => {
     for (const s of ['**열림', '__열림', '$\\frac{1}{2', 'a $ b', '$\\nope{x}$', '']) {

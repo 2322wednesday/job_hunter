@@ -1,7 +1,7 @@
 // All questions on this phone, merged from the installed packs (or the built-in sample until there is one; of the
 // sample, what the learner has met stays).
 import { create } from 'zustand';
-import type { AreaInfo, Block, Pack, Question, TypeInfo } from '../types/question';
+import type { AreaInfo, Block, Pack, Question, Quick, TypeInfo } from '../types/question';
 import { useStore } from '../state/store';
 import { installPack, installTwins, listPacks, loadTwins, readAsset, removePack, removeTwins, type InstalledPack, type InstalledTwins } from './storage';
 import { isTwinStart, NO_TWINS, shelfOf, TWINS_ID, twinKeys, type TwinFile, type Twins } from './twins';
@@ -14,6 +14,8 @@ export interface LibQuestion extends Question {
   typeInfo: TypeInfo;
   /** the passage or table shared with its neighbours (Pack.groups) */
   shared?: Block[];
+  /** the quick way to the answer, with the numbers that the question has now */
+  quick?: Quick;
   /** not as printed, but with the numbers of this version (withNumbers in twins.ts) */
   twin?: number;
   /** a newer file has replaced this version */
@@ -35,8 +37,11 @@ export interface Library {
   twinTypes: ReadonlySet<string>;
 }
 
+/** question id → quick solution with the printed numbers */
+type QuickWays = Readonly<Record<string, Quick>>;
+
 /** Merges packs: areas and types with the same id become one (first pack's names win). */
-export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] = [], twins: Twins = NO_TWINS): Library {
+export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] = [], twins: Twins = NO_TWINS, quick: QuickWays = {}): Library {
   const areas = new Map<string, AreaInfo>();
   for (const p of packs) {
     for (const a of p.areas) {
@@ -54,7 +59,7 @@ export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] 
     for (const q of p.questions) {
       const t = typeOf.get(q.type);
       if (!t || questions.has(q.id)) continue;
-      questions.set(q.id, { ...q, pack: p.id, ...t, ...(q.group && { shared: p.groups[q.group] }) });
+      questions.set(q.id, { ...q, pack: p.id, ...t, ...(q.group && { shared: p.groups[q.group] }), ...(Object.hasOwn(quick, q.id) && { quick: quick[q.id] }) });
       const ids = byType.get(q.type);
       if (ids) ids.push(q.id);
       else byType.set(q.type, [q.id]);
@@ -70,18 +75,18 @@ export function buildLibrary(packs: readonly Pack[], installed: InstalledPack[] 
 
 /** The installed packs with the sample behind them. A set may be open and answers may wait in 오답 복습 when the first
  *  pack arrives: sample questions with a record stay in the types, the others can only be opened by their id. */
-export function withSample(rows: InstalledPack[], sample: Pack, met: (qid: string) => boolean, twins: Twins = NO_TWINS): Library {
-  if (!rows.length) return buildLibrary([sample], [], twins);
+export function withSample(rows: InstalledPack[], sample: Pack, met: (qid: string) => boolean, twins: Twins = NO_TWINS, quick: QuickWays = {}): Library {
+  if (!rows.length) return buildLibrary([sample], [], twins, quick);
   const kept = { ...sample, questions: sample.questions.filter((q) => met(q.id)) };
-  const lib = buildLibrary([...rows.map((r) => r.pack), kept], rows, twins);
-  for (const [id, q] of buildLibrary([sample]).questions) if (!lib.questions.has(id)) lib.questions.set(id, q);
+  const lib = buildLibrary([...rows.map((r) => r.pack), kept], rows, twins, quick);
+  for (const [id, q] of buildLibrary([sample], [], NO_TWINS, quick).questions) if (!lib.questions.has(id)) lib.questions.set(id, q);
   return lib;
 }
 
 interface LibraryStore extends Library {
   status: 'loading' | 'ready' | 'error';
-  /** the file of number-changed questions on this phone, without its questions */
-  twinFile?: { version: number; title: string; questions: number; bytes: number; installedAt: number };
+  /** the file of number-changed questions and quick solutions on this phone, without its contents */
+  twinFile?: { version: number; title: string; questions: number; quick: number; bytes: number; installedAt: number };
   load(): Promise<void>;
   /** a pack or the file of number-changed questions */
   install(buf: ArrayBuffer, onProgress?: (done: number, total: number) => void): Promise<{ id: string; title: string }>;
@@ -89,7 +94,7 @@ interface LibraryStore extends Library {
 }
 
 const EMPTY: Library = { packs: [], sample: false, areas: [], questions: new Map(), byType: new Map(), twins: NO_TWINS, twinTypes: new Set() };
-const aboutTwins = ({ file, bytes, installedAt }: InstalledTwins) => ({ version: file.version, title: file.title, questions: Object.keys(file.questions).length, bytes, installedAt });
+const aboutTwins = ({ file, bytes, installedAt }: InstalledTwins) => ({ version: file.version, title: file.title, questions: Object.keys(file.questions).length, quick: Object.keys(file.quick ?? {}).length, bytes, installedAt });
 let loading: Promise<void> | null = null;
 /** After something was written: a load that is on its way may have read before that. */
 async function reload(): Promise<void> {
@@ -121,9 +126,10 @@ export const useLibrary = create<LibraryStore>()((set) => ({
           useStore.getState().hydrate(),
         ]);
         const { q, marks, notes, run } = useStore.getState();
-        const twins: Twins = new Map([...Object.entries((own.default as unknown as TwinFile).questions), ...shelfOf(changed)]);
+        const mine = own.default as unknown as TwinFile;
+        const twins: Twins = new Map([...Object.entries(mine.questions), ...shelfOf(changed)]);
         const met = (id: string) => !!(q[id] || marks[id] || notes[id] || run?.qids.includes(id));
-        set({ ...withSample(rows, sample.default as unknown as Pack, met, twins), twinFile: changed && aboutTwins(changed), status: 'ready' });
+        set({ ...withSample(rows, sample.default as unknown as Pack, met, twins, { ...mine.quick, ...changed?.file.quick }), twinFile: changed && aboutTwins(changed), status: 'ready' });
       } catch {
         set({ status: 'error' });
       } finally {

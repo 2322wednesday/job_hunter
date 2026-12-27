@@ -10,7 +10,9 @@ import copy
 import difflib
 import inspect
 import itertools
+import json
 import math
+import pathlib
 import random
 import re
 import sys
@@ -18,11 +20,11 @@ import textwrap
 from fractions import Fraction as F
 from math import comb, factorial, gcd, lcm, perm
 
-from sums import equations
+from sums import equations, ratios
 
 __all__ = [
-    'F', 'ODD', 'REST', 'Twin', 'about', 'above', 'approx', 'around', 'bottom', 'box', 'check', 'comb', 'dec', 'decimals', 'factorial', 'falling', 'frac', 'fracs', 'gcd', 'graphs', 'grid',
-    'itertools', 'josa', 'larger', 'lcm', 'listed', 'math', 'moves', 'near', 'need', 'perm', 'plain', 'pct', 'ranks', 'rising', 'say', 'signed', 'skip', 'tab', 'texts', 'top',
+    'F', 'ODD', 'REST', 'Twin', 'about', 'above', 'approx', 'around', 'bottom', 'box', 'cancel', 'check', 'comb', 'cuts', 'dec', 'decimals', 'factorial', 'falling', 'frac', 'fracs', 'gcd', 'graphs', 'grid',
+    'itertools', 'josa', 'larger', 'lcm', 'lever', 'listed', 'math', 'moves', 'near', 'need', 'perm', 'plain', 'pct', 'quick', 'ranks', 'ratio_of', 'rising', 'say', 'signed', 'skip', 'tab', 'texts', 'top',
     'rounded', 'traps', 'twin', 'ul', 'way', 'whole',
 ]
 
@@ -59,11 +61,12 @@ def twin(*qids, keep='', n=0, few=''):
     return add
 
 
-def skip(qid, why):
-    """No twin for this question, and why: skip('book-unit-no', 'the numbers are fixed by the calendar')"""
+def skip(qid, why, quick=None):
+    """No twin for this question, and why: skip('book-unit-no', 'the numbers are fixed by the calendar'). It can have a quick
+    solution all the same: skip('book-unit-no', '…', quick('…', …)), then with the numbers written out"""
     if qid in REGISTRY or not why:
         raise Wrong(f'{qid}: written already, or no reason given')
-    REGISTRY[qid] = {'fn': None, 'why': why}
+    REGISTRY[qid] = {'fn': None, 'why': why, 'quick': quick}
 
 
 # ---------------------------------------------------------------- drawing numbers
@@ -407,7 +410,9 @@ def shown(v, maths):
 # ---------------------------------------------------------------- particles after a number (20은, 24는)
 _SOUND = dict(zip('0123456789①②③④⑤ㄱㄴㄷㄹㅁㅂㅅㅇ', ('c', 'l', '', 'c', '', '', 'c', 'l', 'l', '', 'l', '', 'c', '', '', *'ccclcccc')))  # '' vowel, 'l' ㄹ, 'c' other consonants
 _PAIRS = [('은', '는'), ('이', '가'), ('을', '를'), ('과', '와'), ('으로', '로'), ('이라고', '라고'), ('이라는', '라는'), ('이라면', '라면'), ('이라', '라'), ('이나', '나'), ('이었', '였')]
+_OURS = [*_PAIRS, ('이에요', '예요')]
 PARTICLE = re.compile(r'^(\$?[’”\'\]]?)((?:은|는|이|가|을|를|과|와|으로|로|이라고|라고|이라는|라는|이라면|라면|이라|라|이나|나)(?=[\s,.)\]…]|$)|(?:이었|였)(?=[가-힣]))')
+OURS = re.compile(PARTICLE.pattern.replace(r'^(\$?', r'^(\$?(?:\*\*)?', 1).replace('|이나|나)', '|이나|나|이에요|예요)', 1))  # in texts that are not the book's
 
 
 def sound(text):
@@ -425,13 +430,13 @@ def sound(text):
     return _SOUND.get(last)
 
 
-def particle(after, text):
+def particle(after, text, ours=False):
     """the rest of a string after a number, with the particle that fits the number"""
-    m = PARTICLE.match(after)
+    m = (OURS if ours else PARTICLE).match(after)
     s = sound(text)
     if not m or s is None:
         return after
-    for closed, opened in _PAIRS:
+    for closed, opened in _OURS if ours else _PAIRS:
         if m[2] in (closed, opened):
             right = (closed if s == 'c' else opened) if closed == '으로' else (closed if s else opened)
             return m[1] + right + after[m.end() :]
@@ -711,20 +716,91 @@ class Key:
         return len(self.before) + len(self.after)
 
 
+# ---------------------------------------------------------------- the quick way to the answer, in our own words
+METHODS = [m['name'] for m in json.loads((pathlib.Path(__file__).resolve().parents[3] / 'src/content/methods.json').read_text())]
+
+
+class Quick:
+    def __init__(self, ways, steps, tip, sift, keep):
+        self.ways, self.steps, self.tip, self.sift, self.keep = ways, steps, tip, sift, keep
+
+
+def quick(way, *steps, tip='', sift=None, keep=''):
+    """The quick solution that the app shows before that of the book (docs/TWINS.md):
+        quick('비율·반비례법', '시간 [[b]] : [[a]] = [[ratio_of(b, a)]] → …', '… [[x]]분이에요.', tip='…')
+
+    way    the method, a list when there are several, the main one first: names of src/content/methods.json
+    steps  one thought each, the last one with the answer. Every number that depends on the numbers of the question in
+           [[…]], also when it is one of the book. Between them lever(…) or tab(…). A step may be None: '…' if j > 1 else None.
+           Of a question with statements only what comes before them (or nothing), since these have their own:
+           say(…, quick='…'). Of charts as choices: cuts(…)
+    tip    how to see that this method fits, or what is easily done wrong
+    sift   (test, reason): when few choices are possible at all, and that is seen before anything else is done:
+           (lambda v: v % 21 == 0, '올해 남자는 작년의 21/20이라 21의 배수예요.'). The kit adds what is left; in a version where
+           nothing is excluded it leaves the line out. Later than that, in a step: '끝자리는 6 × 7 = 42의 2예요.[[sifted(test)]]'
+    keep   numbers of the book that change but stand here for something else: keep='2배 10개씩'"""
+    ways = [way] if isinstance(way, str) else list(way)
+    if not 1 <= len(ways) <= 3 or len(set(ways)) < len(ways) or (no := [w for w in ways if w not in METHODS]):
+        raise Wrong(f"quick(…): one to three methods out of {', '.join(METHODS)}, not {ways}")
+    return Quick(ways, [s for s in steps if s], tip, sift, _words(keep))
+
+
+class Cuts:
+    def __init__(self, hows, among):
+        self.hows, self.among = hows, among
+
+
+def cuts(hows, among=None):
+    """In quick(…), where the choices are charts: a step for every column that has to be worked out, always the one that excludes
+    most of the charts that are left, '2월은 250 − 200 = 50명 → ②, ③을 지워요.', down to the right one. hows and among as in
+    [[steps(hows, among)]] of the solution (Maker.steps): how the value of each column is found, None where nobody would"""
+    return Cuts(hows, among)
+
+
+def ratio_of(*xs):
+    """20, 12 → '5 : 3'; also fractions and decimals as text"""
+    xs = [F(exact(x)) for x in xs]
+    if min(xs) <= 0:
+        raise Wrong(f'ratio_of({xs}): only values above 0')
+    k = F(lcm(*(x.denominator for x in xs)), 1)
+    k /= gcd(*(int(x * k) for x in xs))
+    return ' : '.join(f'{int(x * k):,}' for x in xs)
+
+
+def cancel(a, b):
+    """'[[cancel(j, n)]]**[[x]]**' in a quick solution: the fraction before it is cancelled, '2/8 = **1/4**', and only **3/8** when
+    there is nothing to cancel"""
+    return '' if F(a, b).denominator == b else f'${frac(a, b)}$ = '
+
+
+def lever(one, other, mean, mark='', signed=False):
+    """The picture of 가중평균법: lever(('남', 5), ('여', -2), ('전체', 2), mark='%', signed=True). Two values with their mean on a line,
+    the distances to it, and the parts, which are the distances turned round; the kit works out all of it"""
+    (a, x), (b, y), (m, z) = sorted([(n, exact(v)) for n, v in (one, other)], key=lambda t: t[1]) + [(mean[0], exact(mean[1]))]
+    if not x < z < y:
+        raise Wrong(f'lever(…): the mean {z} is not between {x} and {y}')
+    text = lambda v: (('+' if signed and v > 0 else '') + dec(v) + mark).translate(HIDE)
+    parts = ratio_of(y - z, z - x).translate(HIDE).split(' : ')
+    gaps = [dec(z - x).translate(HIDE), dec(y - z).translate(HIDE)]
+    return {'k': 'lever', 'ends': [{'n': a, 'v': text(x)}, {'n': b, 'v': text(y)}], 'mid': {'n': m, 'v': text(z)}, 'gaps': gaps, 'parts': parts, 'at': int(round(F(z - x, y - x) * 100))}
+
+
 class Say:
-    def __init__(self, text, truth, why, silent):
-        self.text, self.truth, self.why, self.silent = text, bool(truth), why, silent
+    def __init__(self, text, truth, why, silent, quick='', cost=2):
+        self.text, self.truth, self.why, self.silent, self.quick, self.cost = text, bool(truth), why, silent, quick, cost
 
 
-def say(text, truth, why, silent=False):
+def say(text, truth, why, silent=False, quick='', cost=2):
     """One statement about a table, true or false with the numbers drawn.
 
     text    as in the book, computed numbers in [[…]]
     truth   is it true? A comparison of exact values: above(rate, 20), larger(a, b), top(row) == 2, said == value …
     why     the explanation, with {what is written when it is true|when it is false}:
             '… [[approx(rate, 1)]]%로 20% {이상|미만}이므로 {옳은|옳지 않은} 설명이다.'; a list = several paragraphs
-    silent  the solution of the book says nothing about this statement (the twin does)"""
-    return Say(text, truth, why, silent)
+    silent  the solution of the book says nothing about this statement (the twin does)
+    quick   how to test it fast, for the quick solution, one short line; also with {true|false}. The kit adds ○ or ×
+    cost    1 = seen at a glance, 2 = a short sum, 3 = much to calculate: the quick solution begins with the cheap ones"""
+    return Say(text, truth, why, silent, quick, cost)
 
 
 class Slot:
@@ -757,6 +833,7 @@ class Twin:
     drop     'tip': the part is left out when the numbers are not those of the book; also ids of pictures
     charts   {'id of the picture': {'title': '2015년'}}: what a chart that is drawn again should say, when it is printed
              inside the picture only. Fields: title, unit, note, kind (line, bar, pie, points, stack), flat
+    quick    quick(…): the quick solution, in our own words
 
     Places of the choices change. In templates: [[right]] is the mark (①…⑤) of the right one, [[at(value)]] that of the
     choice with this value ('' when it is not there), [[places(lambda v: v > 10)]] those of all that pass a test,
@@ -764,10 +841,10 @@ class Twin:
     must not be used for other things in the function. When the statements have letters, [[those]] are the right ones ("ㄱ, ㄷ").
     """
 
-    def __init__(self, ans=None, choices=None, nums=None, *, let=None, terms=None, edit=None, stem=None, body=None, shared=None, sol=None, tip=None, same='', note=None, fix=None, new='', keep='', pictures='', only=None, tables=None, says=None, drop='', charts=None):
+    def __init__(self, ans=None, choices=None, nums=None, *, let=None, terms=None, edit=None, stem=None, body=None, shared=None, sol=None, tip=None, same='', note=None, fix=None, new='', keep='', pictures='', only=None, tables=None, says=None, drop='', charts=None, quick=None):
         frame = sys._getframe(1)
         self.env = {**frame.f_globals, **frame.f_locals}
-        if taken := {'right', 'at', 'places', *(('mark', 'marks') if says else ()), *(('steps',) if isinstance(choices, graphs) else ())} & {*frame.f_locals}:
+        if taken := {'right', 'at', 'places', *(('sifted',) if quick else ()), *(('mark', 'marks') if says else ()), *(('steps',) if isinstance(choices, graphs) else ())} & {*frame.f_locals}:
             raise Wrong(f'{sorted(taken)}: these names belong to the kit in templates, take others')
         self.ans, self.choices, self.let, self.terms, self.new, self.keep, self.same = ans, choices, let or {}, terms, new, keep, same
         self.note, self.fix, self.pictures, self.only = note, fix, pictures, only
@@ -778,6 +855,7 @@ class Twin:
         if says is not None and isinstance(sol, dict):
             raise Wrong('sol={n: …} does nothing together with says=[…]: give sol=[…, ODD, …, REST], or edit={…} for the other sentences')
         self.parts = {'stem': stem, 'body': body, 'shared': shared, 'sol': sol, 'tip': tip}
+        self.quick = quick
 
 
 # ---------------------------------------------------------------- from a twin to a question
@@ -808,7 +886,7 @@ def _end(s, j):
     return None
 
 
-def fill(s, env, base):
+def fill(s, env, base, ours=False):
     """works out the [[…]] of a template; the numbers it writes are hidden from what follows"""
     out = ''
     i = 0
@@ -828,7 +906,7 @@ def fill(s, env, base):
             raise Wrong(f'[[{s[a + 2 : j]}]]: {type(e).__name__}: {e}')
         t = shown(v, is_maths(out, len(out)))
         out += t.translate(HIDE)
-        s = s if base else s[: j + 2] + particle(s[j + 2 :], t)
+        s = s if base else s[: j + 2] + particle(s[j + 2 :], t, ours)
         i = j + 2
     return out + s[i:]
 
@@ -1546,6 +1624,7 @@ class Maker:
             tw.env['those'] = self.those
         tw.env['at'] = lambda v: next((MARKS[i] for i, x in enumerate(values) if same_(x, v)), '')
         tw.env['places'] = lambda test: ', '.join(MARKS[i] for i, x in enumerate(values) if passes(test, x))
+        tw.env['sifted'] = lambda test: self.sifted(test, values, answer)
         if self.plotted:
             tw.env['steps'] = lambda *a, **k: self.steps(answer - 1, *a, **k)
         out = {name: self.part(name) for name in self.book}
@@ -1575,7 +1654,66 @@ class Maker:
                     if b['k'] == 'chart' and re.search(r'\[\[|\]\]', b.get(f, '')):
                         self.problems.add(f'chart {b.get("title", "")!r}: [[…]] does not work inside charts={{…}}, use an f-string')
         out['choices'], out['graphs'], out['answer'] = self.texts, self.graphs, answer
+        out['quick'] = tw.quick and self.quick(tw.quick, values, answer)
         return {k: v for k, v in out.items() if v is not None}
+
+    # ------------------------------------------------------------ the quick solution
+    def quick(self, q, values, answer):
+        changed = {k.number for k, v in self.nums if v is not None and not k.fraction and like(k.number, v) != k.number} | {x for x in self.gone if len(x) > 2}
+        done = Written(q, self.tw.env, self.tw.let, changed, self.base, self.problems, self.hints)
+        out = {'ways': q.ways, 'steps': [s for b in q.steps for s in (self.cuts(done, answer - 1, b) if isinstance(b, Cuts) else [done.block(b)])]}
+        if self.tw.says is not None:
+            if none := [i + 1 for i, x in enumerate(self.tw.says) if not x.quick]:
+                self.problems.add(f'quick: say(…, quick=…) is missing for statement {none}')
+                return None
+            out['tests'] = self.tests(done)
+        elif not q.steps or not isinstance(out['steps'][-1], str) or not shows(out['steps'][-1], self.texts[answer - 1], MARKS[answer - 1], self.plotted):
+            self.problems.add(f'quick: the last step has to come to the answer, {self.texts[answer - 1]!r}')
+        if q.sift:
+            test, why = q.sift
+            if what := self.tw.env['sifted'](test):
+                out['sift'] = done.text(why, 'sift') + what
+        if q.tip:
+            out['tip'] = done.text(q.tip, 'tip')
+        done.end()
+        if self.base:
+            told = [s for s in out['steps'] if isinstance(s, str)]
+            if len(told) > 5:
+                self.hints.add(f'quick: {len(told)} steps: is there a shorter way?')
+            if self.tw.says is None and '**' not in told[-1]:
+                self.hints.add('quick: the answer in the last step in **…**')
+            if not q.tip:
+                self.hints.add('quick: no tip=')
+        return out
+
+    def sifted(self, test, values, answer):
+        """[[sifted(test)]] in a step of a quick solution, right after the sentence that gives the reason: ' 보기에서 ③뿐이에요.', ' 보기가
+        ②, ④로 줄어요.', or nothing where no choice is excluded"""
+        left = [MARKS[i] for i, v in enumerate(values) if passes(test, v)]
+        if MARKS[answer - 1] not in left:
+            self.problems.add('quick: the right choice does not pass the test of sift= or sifted(…)')
+        return '' if len(left) == len(values) else f' 보기에서 {left[0]}뿐이에요.' if len(left) == 1 else f" 보기가 {', '.join(left)}{particle('로', left[-1]) if left else ''} 줄어요."
+
+    def tests(self, done):
+        """one line for each statement, the cheap ones first; `end`: here the answer is known, the rest need not be looked at"""
+        says, n = self.tw.says, len(self.tw.says)
+        order = sorted(range(n), key=lambda i: (says[i].cost, i if self.letters else self.order.index(i)))
+        sets = [{self.letters.index(x) for x in re.split(', ?', t)} for t in self.texts] if self.letters else None
+        left, out, found = list(range(len(self.texts))), [], False
+        for k_, i in enumerate(order, 1):
+            x, hit = says[i], i in self.right
+            line = {'m': self.mark(i).strip('.) '), 't': done.text(by_truth(x.quick, x.truth), f'statement {i + 1}'), 'ok': x.truth}
+            if hit and not sets:
+                line['hit'] = True
+            if sets and not found:
+                gone = [k for k in left if (i in sets[k]) != hit]
+                left = [k for k in left if k not in gone]
+                if gone:
+                    line['gone'] = ', '.join(MARKS[k] for k in gone)
+            if not found and (len(left) == 1 if sets else hit or k_ == n - 1):  # the only one that is left
+                line['end'] = found = True
+            out.append(line)
+        return out
 
     @staticmethod
     def images(blocks):
@@ -1598,21 +1736,27 @@ class Maker:
         found = [minus(m) * (F(value_of(m[1]), value_of(m[2])) if '\\' in m[0] else value_of(m[0])) for m in SCAN.finditer(text) if m[0] != '$']
         return text if not found else exact(found[0]) if len(found) == 1 else tuple(map(exact, found))
 
-    def steps(self, a, hows, among=None):
-        """The right chart with as few calculations as can be. hows[i]: how the value of column i is found, '2월은 250 − 200 =
-        50명', or None. Always the column that excludes most of the charts that are left."""
+    def cut(self, a, hows, among=None):
+        """The right chart with as few calculations as can be: (column, places of the charts that it excludes), always the column
+        that excludes most of the charts that are left"""
         columns = [[*zip(*v)] if self.tw.choices.names else v for v in self.plotted]
         left = [i for i, v in enumerate(self.plotted) if i == a or not among or passes(among, v)]
         gone = lambda k: [i for i in left if columns[i][k] != columns[a][k]]
-        out = []
         while len(left) > 1:
             k = max((k for k, how in enumerate(hows) if how), key=lambda k: (len(gone(k)), -k), default=0)
             marks = [MARKS[i] for i in gone(k)]
             if not marks:
                 raise Wrong(f"steps(…): no sentence for a column in which {', '.join(MARKS[i] for i in left)} differ")
             left = [i for i in left if MARKS[i] not in marks]
-            out.append(f"{hows[k]}이므로 {', '.join(marks)}{particle('을', marks[-1])} 소거한다.")
-        return ' '.join(out)
+            yield k, ', '.join(marks) + particle('을', marks[-1])
+
+    def steps(self, a, hows, among=None):
+        """[[steps(hows)]]. hows[i]: how the value of column i is found, '2월은 250 − 200 = 50명', or None"""
+        return ' '.join(f'{hows[k]}이므로 {those} 소거한다.' for k, those in self.cut(a, hows, among))
+
+    def cuts(self, done, a, x):
+        lines = [f"{done.text(x.hows[k], 'steps', worked_out=True)} → {those} 지" for k, those in self.cut(a, x.hows, x.among)]
+        return [f'{t}워요.' for t in lines[:-1]] + [f'{t}우면 **{MARKS[a]}**만 남아요.' for t in lines[-1:]]
 
     def pictured(self, place, rng):
         """the choices of the book are pictures of charts: those of a version are drawn by the app"""
@@ -1700,9 +1844,73 @@ class Maker:
         return list_, at + 1
 
 
-def dumps(v):
-    import json
+def shows(text, answer, mark, charts=None):
+    """does the last step of a quick solution name the right choice?"""
+    if mark in text:
+        return True
+    plain_ = lambda t: re.sub(r'\\[dt]frac', r'\\frac', tidy(t)).replace(',', '').replace('−', '-').replace(' ', '')
+    found = [m[0] for m in SCAN.finditer(answer) if m[0] != '$']
+    if charts or not found:
+        return not charts and plain_(answer) in plain_(text)
+    there = [plain_(m[0]) for m in SCAN.finditer(text)] + [plain_(m[0]) for m in NUMBER.finditer(text)]
+    return all(plain_(x) in there for x in found)
 
+
+CONSTANT = {'100', '1000', '1,000', '10000', '10,000', '60', '3600', '3,600', '24', '365', '7', '12', '180', '360'}
+
+
+class Written:
+    """the texts of a quick solution: all of them are ours, so a particle always follows its number, every sum has to hold,
+    and a number outside [[…]] must be one that never changes"""
+
+    def __init__(self, quick, env, let, changed, base, problems, hints):
+        self.env, self.let, self.changed, self.base, self.problems, self.hints = env, let, changed, base, problems, hints
+        self.keep, self.length = [Key(x) for k in quick.keep for x in spread(k)], 0
+
+    def text(self, t, where, worked_out=False):
+        s = fill(re.sub(r' {2,}', GAP, t), self.env, False, ours=True)
+        for m in () if worked_out else SCAN.finditer(s):
+            if m[0] == '$' or any(not k.fraction and k.fits(s, a, b) and setattr(k, 'used', k.used + 1) is None for k in self.keep for a, b in ([m.span()] if not m[1] else [m.span(1), m.span(2)])):
+                continue
+            if m[0] == '1' and re.match(r' ?[−-]', s[m.end() :]) or re.fullmatch(r'(?:19|20)\d\d', m[0]) and TIME.match(s, m.end()):
+                continue  # 1 − p; a year
+            for lit in [tidy(x) for x in m.groups() if x] or [tidy(m[0])]:
+                near_ = f"{s[max(0, m.start() - 10) : m.start()]}⟪{m[0]}⟫{s[m.end() : m.end() + 8]}".translate(BACK)
+                if lit in self.changed:
+                    self.problems.add(f"quick, {where}: {near_} is a number of the book, and here it is another one: [[…]], or keep='{lit}…' when it means something else")
+                elif self.base and value_of(lit) > 12 and lit not in CONSTANT:
+                    self.hints.add(f'quick, {where}: {near_} is the same in every version: should it be worked out?')
+        if m := re.search(rf'[{MARKS}]', s):
+            self.problems.add(f'quick, {where}: {m[0]} is the place of a choice, and places change: [[right]], [[at(value)]], [[places(test)]], [[mark(n)]]')
+        s = s.translate(BACK)
+        found, rest = ratios(s, self.let)
+        for what, ok in found + equations(rest, self.let):
+            if not ok:
+                self.problems.add(f'quick, {where}: this does not hold: {what}')
+        if s.count('$') % 2 or (m := re.search(r'\\[A-Za-z]+', re.sub(r'\$[^$]*\$', '', s))):
+            self.problems.add(f"quick, {where}: maths outside of $…$: …{m[0] if s.count('$') % 2 == 0 else '$'}…")
+        if self.base and (m := re.search(r'\S*(?<![보마])다[.!](?=\s|$)', s)):
+            self.hints.add(f'quick, {where}: 해요체, please: …{m[0]}')
+        plain_ = re.sub(r'\\[a-z]+|[${}*_~]', '', s)
+        self.length += len(plain_)
+        if len(plain_) > 130:
+            self.problems.add(f'quick, {where}: {len(plain_)} signs are too many for one step (130): shorter, or two steps')
+        return s
+
+    def block(self, b):
+        if isinstance(b, str):
+            return self.text(b, 'steps')
+        return walk(b, lambda t, p: self.text(t, 'steps'))
+
+    def end(self):
+        for k in self.keep:
+            if not k.used:
+                self.problems.add(f'quick: keep={k.text!r} is not in its texts')
+        if self.length > 700:
+            self.problems.add(f'quick: {self.length} signs altogether are no quick solution (700 at most)')
+
+
+def dumps(v):
     return json.dumps(v, ensure_ascii=False)
 
 
@@ -1740,6 +1948,23 @@ def sums(version, let):
     return out
 
 
+def quick_alone(q, quick_):
+    """(the quick solution, problems) of a question that keeps its numbers"""
+    problems, texts_, a = Problems(), [c.get('t') or c.get('alt', '') for c in q['choices']], q['answer'] - 1
+    values = [Maker.read(t) for t in texts_]
+    env = {**globals(), 'right': MARKS[a], 'at': lambda v: next((MARKS[i] for i, x in enumerate(values) if x == v), ''), 'places': lambda test: ', '.join(MARKS[i] for i, x in enumerate(values) if passes(test, x))}
+    done = Written(quick_, env, {}, set(), False, problems, Problems())
+    out = {'ways': quick_.ways, 'steps': [done.block(b) for b in quick_.steps]}
+    if not quick_.steps or not isinstance(quick_.steps[-1], str) or not shows(out['steps'][-1], texts_[a], MARKS[a], 'alt' in q['choices'][a]):
+        problems.add(f'quick: the last step has to come to the answer, {texts_[a]!r}')
+    if quick_.sift:
+        problems.add('quick: sift=… is for questions with other numbers; here it is a step')
+    if quick_.tip:
+        out['tip'] = done.text(quick_.tip, 'tip')
+    done.end()
+    return out, problems
+
+
 def run(fn, draw):
     NOW[0] = draw
     return fn(draw)
@@ -1758,7 +1983,7 @@ class One:
         q, problems, warnings, facts = self.q, self.problems, self.warnings, self.facts
         self.maker = maker = Maker(q, self.shared, self.spec, tw, True, problems, warnings)
         self.base = base = maker.make(0, random.Random(0))
-        facts['kept'] = maker.kept
+        facts['kept'], facts['quick'] = maker.kept, base.get('quick')
         self.moved, self.gone = set(), set()
         if tw.says and (down := written_down(self.spec['fn'])):
             problems.add(f'the truth of {down} is written down: work it out from the numbers')

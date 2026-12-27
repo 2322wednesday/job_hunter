@@ -1,8 +1,8 @@
 // 속산 풀이: the quick way to the answer, in front of the solution of the book. A tap on the name of a method explains it.
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import methods from '../content/methods.json';
 import type { Lever as LeverBlock, Quick, QuickTest } from '../types/question';
-import { richPlain, sums } from '../lib/rich';
+import { arrows, richPlain, sums } from '../lib/rich';
 import { Blocks } from './Blocks';
 import { Icon } from './Icon';
 import { Rich } from './Rich';
@@ -16,6 +16,26 @@ interface Method {
   ex: { q: string; a: (string | LeverBlock)[] };
 }
 const METHODS = new Map((methods as unknown as Method[]).map((m) => [m.name, m]));
+
+/** one line of a small phone, and how long a text is, both in em (roughly: it only decides where a line may end) */
+const LINE = 16;
+const width = (text: string) => [...richPlain(text)].reduce((n, c) => n + (/[가-힣①-⑤]/.test(c) ? 0.92 : c === ' ' ? 0.25 : 0.58), 0);
+
+/** A calculation behind an arrow begins a line of its own when it does not fit behind the reason; what is longer than a line
+ *  anyway flows on. */
+const Line = ({ text }: { text: string }) =>
+  arrows(text).map((t, i) =>
+    i ? (
+      <Fragment key={i}>
+        {' '}
+        <span className={width(t) <= LINE ? 'qw-to' : undefined}>
+          <Rich text={sums(t)} />
+        </span>
+      </Fragment>
+    ) : (
+      <Rich key={i} text={sums(t)} />
+    ),
+  );
 
 export function QuickWay({ quick }: { quick: Quick }) {
   const [open, setOpen] = useState<Method | null>(null);
@@ -44,7 +64,7 @@ export function QuickWay({ quick }: { quick: Quick }) {
       </div>
       {quick.sift && (
         <p className="qw-sift">
-          <b>보기 먼저</b> <Rich text={sums(quick.sift)} />
+          <b>보기 먼저</b> <Line text={quick.sift} />
         </p>
       )}
       <Steps steps={quick.steps} />
@@ -53,7 +73,7 @@ export function QuickWay({ quick }: { quick: Quick }) {
         <p className="qw-tip">
           <b>TIP</b>
           <span>
-            <Rich text={sums(quick.tip)} />
+            <Line text={quick.tip} />
           </span>
         </p>
       )}
@@ -76,7 +96,7 @@ function Steps({ steps }: { steps: Quick['steps'] }) {
           <div key={i} className={`qw-step ${lines === 1 ? 'only' : ''}`} role="listitem">
             {lines > 1 && <span className="qw-n num">{++n}</span>}
             <p>
-              <Rich text={sums(s)} />
+              <Line text={s} />
             </p>
           </div>
         ) : (
@@ -104,7 +124,7 @@ function Tests({ tests }: { tests: QuickTest[] }) {
       <span className="qw-m">{t.m}</span>
       <O ok={t.ok} />
       <span className="qw-t">
-        <Rich text={sums(t.t)} />
+        <Line text={t.t} />
         {t.gone && <span className="qw-gone">{t.gone} 지워요</span>}
       </span>
     </li>

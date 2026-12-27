@@ -64,7 +64,7 @@ export function JobCard({ job }: { job: Job }) {
       </ul>
       {changed && (
         <p className="small muted">
-          계산·자료해석·수열 문제의 풀이에 빠르게 푸는 방법이 먼저 나와요.
+          계산·수열 문제의 풀이에 빠르게 푸는 방법이 먼저 나와요.
           {asked && ' 전에 푼 문제가 다시 나오면 숫자와 정답이 바뀌어 있고, 푸는 방법은 같아요.'}
         </p>
       )}

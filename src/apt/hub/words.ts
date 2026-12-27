@@ -23,7 +23,7 @@ export const TIMER_HINT: Record<AptPrefs['timer'], string> = {
 };
 export const NUMBERS_WORDS: Record<AptPrefs['numbers'], string> = { new: '숫자 바꿔서', book: '책 그대로' };
 export const NUMBERS_HINT: Record<AptPrefs['numbers'], string> = {
-  new: '전에 푼 계산·자료해석·수열 문제는 숫자와 정답이 바뀌어 나와요. 푸는 방법은 같아요.',
+  new: '전에 푼 계산·수열 문제는 숫자와 정답이 바뀌어 나와요. 푸는 방법은 같아요.',
   book: '전에 푼 문제도 책에 있는 숫자 그대로 나와요.',
 };
 export const STATUS_WORDS = { all: '전체', new: '안 푼 문제', wrong: '틀린 문제' } as const;

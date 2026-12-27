@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { glue, parseRich, richErrors, richPlain, sums, tie } from './rich';
+import { arrows, glue, parseRich, richErrors, richPlain, sums, tie } from './rich';
 
 describe('inline markup', () => {
   it('reads bold, underline, formulas and line breaks', () => {
@@ -31,6 +31,12 @@ describe('inline markup', () => {
     expect(shown('https://example.com/a')).toBe('https://example.com/a');
     expect(shown('월별 방문객 (단위: 천 명)')).toBe('월별 방문객 (단위:\u00a0천\u00a0명)');
     expect(shown('(단위: 만 톤, 전년 같은 달과 견준 값)')).toBe('(단위: 만 톤, 전년 같은 달과 견준 값)');
+  });
+  it('parts a line at its arrows, but no formula and no bold text', () => {
+    expect(arrows('거리가 같아요 → 시간비는 3 : 2 → 3시간')).toEqual(['거리가 같아요', '→ 시간비는 3 : 2', '→ 3시간']);
+    expect(arrows('→ 3칸')).toEqual(['→ 3칸']);
+    expect(arrows('$a → b$ → **3 → 4** 끝')).toEqual(['$a → b$', '→ **3 → 4** 끝']);
+    expect(arrows('그대로예요')).toEqual(['그대로예요']);
   });
   it('breaks sums before an operator, and not inside a short ratio', () => {
     const shown = (s: string) =>

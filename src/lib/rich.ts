@@ -125,6 +125,18 @@ export function sums(s: string): string {
   return s.replace(/(?<=[\d%]) : (?=\d)/g, '\u00a0:\u00a0').replace(/(?<=(?:^|\s)[=≒×÷+−→]) (?=\S)/g, '\u00a0');
 }
 
+/** "거리가 같아요 → 시간비는 3 : 2" in two parts, the second with its arrow: a line should end before the arrow and not
+ *  within the sum behind it. An arrow inside a formula or inside bold text stays where it is. */
+export function arrows(s: string): string[] {
+  const out: string[] = [];
+  for (const bit of s.split(/ (?=→ )/)) {
+    const open = out.length > 0 && ['$', '**', '__', '~~'].some((m) => out[out.length - 1].split(m).length % 2 === 0);
+    if (open) out[out.length - 1] += ` ${bit}`;
+    else out.push(bit);
+  }
+  return out;
+}
+
 /**
  * For the screen: a formula together with the characters that touch it (a particle, a unit, a bracket), to be drawn on
  * one line. Browsers may always break next to an inline block, whatever character stands there, a no-break space too:

@@ -773,6 +773,10 @@
   flex: 1;
   min-width: 0;
 }
+.qw-to {
+  display: inline-block;
+  max-width: 100%;
+}
 .qw-n {
   flex: none;
   display: grid;

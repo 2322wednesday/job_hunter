@@ -13,7 +13,8 @@ numbers, 8 versions per question (6 of a question with statements about a table)
   file in `pack-data/index.json`; the app shows them when a question comes up again (SPEC, section 4).
 - `scripts/pack/twins/sample.py` does the same for the questions of the app's own sample: seventeen more examples, five of them
   about tables. After a change: `node scripts/pack/twins.mjs --sample`. The kit has tests: `python3
-  scripts/pack/twins/test_kit.py` and `test_tables.py`; `npm test` runs them, too.
+  scripts/pack/twins/test_kit.py`, `test_tables.py` and `test_quick.py`; `npm test` runs them, too.
+- The same functions hold the **quick solution** of the question, see below.
 - A version is known by a number made from its words. Change a function, and its versions are new ones; an answer that was
   given to an old one stays with the old one.
 
@@ -24,6 +25,7 @@ python3 $run pictures <folder> <id>…  its pictures as files, to look at them
 python3 $run check <file.py>|<id>…  makes all versions, reports mistakes (✗) and hints (!); --kept lists the numbers that stay
 python3 $run show  <id> 1 2         versions 1 and 2 with answer and solution (0 = the book)
 python3 $run blind 3 <id>…          version 3 without answer and solution; `key 3 <id>…` prints its answers
+python3 $run quick <id>… [0 3 5]    question, choices and quick solution, in all versions or in these; check --quick names those without one
 ```
 
 ## An example
@@ -280,6 +282,42 @@ table prints belongs to the values beside it. A series that grows steadily in th
 their sense: "큰 폭으로 증가", "꾸준히", "가장". `keep='years'` keeps years, quarters and months; but a year that is the *result*
 of a comparison ("가장 많은 해는 2021년") is computed: `[[plain(2019 + top(row))]]`, or `[[names[i]]]` for a name. A line that names
 the source of real statistics is replaced by the kit; if the text itself says "통계청에서 조사한", take that out with `edit`.
+
+## Quick solutions
+
+Above the solution of the book the app shows the way of a fast candidate, with the numbers that the question has at that moment
+(SPEC, section 4). It is one more argument; the example from the top of this page:
+
+```python
+    all_ = total * pct(down)
+    return Twin(
+        now, near(…), {…}, let={…},
+        quick=quick(
+            ['변화량법', '증감률 환산법'],                       # names of src/content/methods.json, the main one first
+            '모두 [[down]]% 줄었다면 [[all_]]명이 줄어요. 실제로는 [[more]]명이 늘었으니 차이는 [[all_ + more]]명이에요.',
+            '남자는 [[up]] + [[down]] = [[up + down]]%p만큼 달라요 → 작년 남자는 [[all_ + more]] ÷ [[dec(pct(up + down))]] = [[men]]명',
+            '[[up]]% 늘면 [[1 + pct(up)]]배 → [[men]] × [[1 + pct(up)]] = **[[now]]명**',
+            sift=(lambda v: v % (1 + pct(up)).numerator == 0, '올해 남자는 작년의 [[1 + pct(up)]]배이니 [[(1 + pct(up)).numerator]]의 배수예요.'),
+            tip='보기에는 작년 남자 수도 있어요. 묻는 것이 작년인지 올해인지 끝에서 한 번 더 봐요.',
+        ),
+    )
+```
+
+- Steps are texts, one thought each, two to four of them, the last one with the answer in bold. 해요체, no unknowns, arithmetic for the
+  head. A step that is `None` is left out. Between them may stand `tab(…)`, `cuts(hows, among)` for charts as choices, and
+  `lever(('여자', -5), ('남자', 10), ('전체', 4), mark='%', signed=True)`, the picture of 가중평균법: the kit works out distances and parts.
+- These words are ours, so nothing is mapped: every number that hangs on the question is `[[…]]`, also when it is the one of the book.
+  The kit reports a number of the book that stands there as it is (`keep='2배'` when it means something else), sums and ratios that do
+  not hold, a last step without the answer, the place of a choice in figures (`[[right]]`, `[[at(v)]]`, `[[places(test)]]`), and texts that are
+  too long. It cannot see whether a sentence is true: read `run.py quick <id>` in all versions.
+- `sift=(test, reason)`: which choices are possible at all, seen before anything is calculated. The kit adds what is left ("보기에서 ③뿐이에요.")
+  and leaves the line out in a version where nothing is excluded. Later, inside a step: `[[sifted(test)]]`.
+- `[[ratio_of(20, 12)]]` 5 : 3; `[[cancel(2, 8)]]**[[x]]**` "2/8 = **1/4**", and only **3/8** where there is nothing to cancel.
+- Statements: `say(…, quick='how to test it fast', cost=1)`, one line for both cases (`{true|false}`). cost: 1 at a glance, 2 a short sum, 3 much
+  work. The kit puts the cheap ones first, says which choices they exclude, and marks where the answer is known.
+- A question that keeps its numbers: `skip('id', 'reason', quick(…))`.
+- A quick solution is no part of the version: correct it at any time, the learner's answers stay with their numbers. A new method needs
+  its explanation in `src/content/methods.json`, with an example of our own.
 
 ## check(): the answer in another way
 

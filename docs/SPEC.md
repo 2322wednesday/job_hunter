@@ -113,6 +113,21 @@ a key of its own in `index.json`: apps up to 1.0.3 would take it for a broken pa
   of the book and others, as long as the question is not marked (which takes the choice back). Question view, 오답 노트
   and reports show the version of the last answer.
 
+### Quick solutions (속산 풀이)
+
+The books solve most math questions with equations. In the test there are 45 to 90 seconds, so the learner wants to see the way
+a fast candidate takes: inverse ratios, distances to the mean, multiples, the least common multiple as the whole. `Quick`
+(`src/types/question.ts`) holds it: the methods, what the choices alone give away (`sift`), two to four steps, for statements
+one line each with ○/× and the place where the answer is known (`tests`), and a tip. How they are written: docs/TWINS.md.
+
+- They come in `packs/twins.json`: those of the printed numbers under `quick`, those of a version in the version itself. They are
+  no part of what a version is known by: when one is corrected, the learner's answers stay where they are.
+- `src/components/QuickWay.tsx` shows it on top of the solution; that of the book is folded below. Whoever opens it finds it open
+  with the next question, too, until the app is closed. A question without a quick solution looks as before.
+- A tap on the name of a method opens what it is, when it fits, and an example: `src/content/methods.json`, written for this
+  app. A name that this app does not know yet is shown without an explanation, so new names need no new app.
+- 가중평균법 has a picture (`Lever`): two values and their mean on a line; the distances turned round are the parts.
+
 ## 5. Screens
 
 ### 오늘 `#/`
@@ -145,7 +160,7 @@ answer → right answer, when it comes back. "오늘 복습 8문제 풀기".
 **Player `#/run`** (fullscreen): top bar with close, progress, time, 연습장, more. The question scrolls with the page
 (never a scroll box inside); the action bar stays at the bottom.
 - *Solutions now:* pick → 확인 → the choices show right and wrong, below them the verdict with time against target, the
-  solution, tips, 원본 보기, 메모, bookmark, report → 다음. 모르겠어요 is a normal answer.
+  quick solution (that of the book folded below it), tips, 원본 보기, 메모, bookmark, report → 다음. 모르겠어요 is a normal answer.
 - *At the end:* free movement, a grid of all questions, answers can change; 제출 says how many are open. Then the
   result and the solutions.
 - *Timer:* `pace` counts up and turns colour past the target; `exam` counts the whole set down and hands it in at zero;

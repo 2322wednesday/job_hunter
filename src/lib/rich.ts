@@ -120,18 +120,51 @@ export interface Tied {
   after?: TextToken;
 }
 
-/** For the screen: a line never ends with an operator, and a short ratio stays whole ("360 ÷ 5 / × 4 / = 288g", "5 : 4"). */
+const NB = '\u00a0';
+/** letters of a sum that stays on one line; what is longer may break before an operator */
+const SHORT = 16;
+/** a number with its unit, a formula, a short bracket; bold marks may touch it */
+const TERM = String.raw`(?:\*\*)?(?:\$[^$]+\$|\((?:[^()$]|\$[^$]+\$){1,16}\)|[^\s()$=≒→×÷]+)[^\s()$=≒→×÷]{0,5}`;
+const PRODUCT = new RegExp(`${TERM}(?: [×÷] ${TERM})+`, 'g');
+const SUM = new RegExp(`${TERM}(?:[ ${NB}][×÷+−][ ${NB}]${TERM})+`, 'g');
+/** joins the words of a text, but leaves the formulas in it alone */
+const join = (s: string) => s.replace(/\$[^$]*\$| /g, (x) => (x === ' ' ? NB : x));
+/** a fraction is as wide as its longer part */
+const letters = (s: string) => richPlain(s.replace(/\$\\frac\{([^{}$]*)\}\{([^{}$]*)\}\$/g, (_, a: string, b: string) => (a.length > b.length ? a : b))).length;
+const whole = (s: string) => (letters(s) <= SHORT ? join(s) : s);
+
+/** For the screen: a short product, sum or bracket stays whole, a longer one ends no line with an operator ("360 ÷ 5 / = 72명"),
+ *  and "5 : 4", "연필 : 공책" and "①, ④" are not parted either. */
 export function sums(s: string): string {
-  return s.replace(/(?<=[\d%]) : (?=\d)/g, '\u00a0:\u00a0').replace(/(?<=(?:^|\s)[=≒×÷+−→]) (?=\S)/g, '\u00a0');
+  return s
+    .replace(PRODUCT, whole)
+    .replace(SUM, whole)
+    .replace(/\((?:[^()$]|\$[^$]+\$)+\)/g, whole)
+    .replace(/(?<=(?:^|\s)[^\s:]{1,7}) : (?=[^\s:]{1,7}(?:\s|$))/g, `${NB}:${NB}`)
+    .replace(/(?<=(?:^|\s)[=≒×÷+−→]) (?=\S)/g, NB)
+    .replace(/(?<=[①-⑤㉠-㉤],) (?=[①-⑤㉠-㉤])/g, NB)
+    .replace(/(?<=\S) · (?=\S)/g, `${NB}· `)
+    .replace(/(?<=\S)·(?=\S)/g, `${WJ}·`);
 }
 
+/** "14 → 28": bare numbers on both sides, neither of them part of a sum */
+const NUMBER_TO = new RegExp(`(?:^|[^=≒×÷+−→:\\s] |→${NB})[−\\d.,]*\\d$`);
+const TO_NUMBER = /^→ [−\d.,]*\d(?:[가-힣]{0,3}(?=$|[\s,.])(?! ?[=≒×÷+−:]))/;
+
 /** "거리가 같아요 → 시간비는 3 : 2" in two parts, the second with its arrow: a line should end before the arrow and not
- *  within the sum behind it. An arrow inside a formula or inside bold text stays where it is. */
+ *  within the sum behind it. An arrow inside a formula or inside bold text stays where it is, and so does that of
+ *  "14 → 28". */
 export function arrows(s: string): string[] {
   const out: string[] = [];
   for (const bit of s.split(/ (?=→ )/)) {
-    const open = out.length > 0 && ['$', '**', '__', '~~'].some((m) => out[out.length - 1].split(m).length % 2 === 0);
-    if (open) out[out.length - 1] += ` ${bit}`;
+    const last = out[out.length - 1];
+    if (last === undefined) {
+      out.push(bit);
+      continue;
+    }
+    const to = NUMBER_TO.test(last) && TO_NUMBER.exec(bit)?.[0];
+    if (['$', '**', '__', '~~'].some((m) => last.split(m).length % 2 === 0)) out[out.length - 1] += ` ${bit}`;
+    else if (to && last.length - last.lastIndexOf(' ') + to.length <= SHORT) out[out.length - 1] += NB + bit.replace(' ', NB);
     else out.push(bit);
   }
   return out;
@@ -156,7 +189,7 @@ export function tie(tokens: RichToken[]): (RichToken | Tied)[] {
     if (t.k !== 'math') return void out.push(t);
     const prev = out[out.length - 1];
     const next = tokens[i + 1];
-    const a = prev?.k === 'text' ? (/(?:[^\s]{1,3}\u00a0)*\S{0,8}$/.exec(prev.s)?.[0] ?? '') : '';
+    const a = prev?.k === 'text' ? (/(?:(?<!\S)(?:\S{1,9}\u00a0)+)?\S{0,8}$/.exec(prev.s)?.[0] ?? '') : '';
     const z = next?.k === 'text' ? (/^\S{1,8}/.exec(next.s)?.[0] ?? '') : '';
     if (a) {
       const p = out.pop() as TextToken;
@@ -165,6 +198,49 @@ export function tie(tokens: RichToken[]): (RichToken | Tied)[] {
     taken = z.length;
     out.push(a || z ? { k: 'tied', math: t, ...(a && { before: cut(prev as TextToken, a) }), ...(z && { after: cut(next as TextToken, z) }) } : t);
   });
+  return out;
+}
+
+/** letters side by side: a fraction takes only the place of its longer part */
+export const wide = (n: MathNode): number => (n.k === 'frac' ? Math.max(wide(n.n), wide(n.d)) : n.k === 'row' ? n.c.reduce((s, c) => s + wide(c), 0) : mathToText(n).length);
+
+export interface Run {
+  k: 'run';
+  t: RichToken[];
+}
+/** letters of a run at most: it has to fit into a line */
+const RUN = 20;
+
+/** For the screen: like `tie`, but formulas and words that no-break spaces hold together ("⅔ × (1 + ¼)", from `sums`) become
+ *  one run that is never parted. */
+export function runs(tokens: RichToken[]): (RichToken | Tied | Run)[] {
+  if (!tokens.some((t) => t.k === 'math') || !tokens.some((t) => t.k === 'text' && t.s.includes(NB))) return tie(tokens);
+  const words: RichToken[][] = [[]];
+  for (const t of tokens) {
+    if (t.k === 'math') words[words.length - 1].push(t);
+    else if (t.k === 'br') words.push([t], []);
+    else for (const s of t.s.split(/( )/)) if (s === ' ') words.push([{ ...t, s }], []); else if (s) words[words.length - 1].push({ ...t, s });
+  }
+  const out: (RichToken | Tied | Run)[] = [];
+  let flow: RichToken[] = [];
+  const flush = () => {
+    out.push(...tie(flow));
+    flow = [];
+  };
+  for (const w of words) {
+    const size = w.reduce((n, t) => n + (t.k === 'text' ? t.s.length : t.k === 'math' ? wide(t.n) : 0), 0);
+    if (w.length > 1 && size <= RUN && w.some((t) => t.k === 'math') && w.some((t) => t.k === 'text' && t.s.includes(NB))) {
+      flush();
+      out.push({ k: 'run', t: w });
+      continue;
+    }
+    for (const t of w) {
+      const last = flow[flow.length - 1];
+      if (t.k === 'text' && last?.k === 'text' && last.b === t.b && last.u === t.u && last.x === t.x) flow[flow.length - 1] = { ...last, s: last.s + t.s };
+      else flow.push(t);
+    }
+  }
+  flush();
   return out;
 }
 

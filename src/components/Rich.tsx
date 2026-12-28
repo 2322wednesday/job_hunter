@@ -1,7 +1,7 @@
 // Renders question text (lib/rich.ts markup) and the small LaTeX subset (lib/latex.ts).
 import { Fragment, memo, type ReactNode } from 'react';
 import { isSign, mathToText, pieces, type MathNode } from '../lib/latex';
-import { glue, parseRich, tie, type RichToken } from '../lib/rich';
+import { glue, parseRich, runs, wide, type RichToken } from '../lib/rich';
 
 function kids(n: MathNode): ReactNode {
   return n.k === 'row' ? n.c.map((c, i) => <M key={i} n={c} sign={isSign(c, n.c[i - 1])} />) : <M n={n} sign={isSign(n)} />;
@@ -91,14 +91,15 @@ const FITS = 24;
  * A formula in pieces that stay whole, with line breaks between them. `before` and `after` are the characters that
  * touch it; they stay on the line of the first and the last piece. Screen readers find the whole formula at the first.
  */
-function Formula({ n, marks, before, after }: { n: MathNode; marks: Marks; before?: ReactNode; after?: ReactNode }) {
+function Formula({ n, marks, before, after, near = 0 }: { n: MathNode; marks: Marks; before?: ReactNode; after?: ReactNode; near?: number }) {
   const parts = pieces(n);
   const last = parts.length - 1;
   let prev: MathNode | undefined;
   return (
     <>
       {parts.map((p, i) => {
-        const tied = mathToText({ k: 'row', c: p }).length <= FITS;
+        const row: MathNode = { k: 'row', c: p };
+        const tied = mathToText(row).length <= FITS || (parts.length === 1 && wide(row) + near <= FITS - 2);
         const piece = (
           <span className="math m-piece" {...(i ? { 'aria-hidden': true } : { role: 'math', 'aria-label': mathToText(n) })}>
             {p.map((c, j) => {
@@ -123,12 +124,19 @@ function Formula({ n, marks, before, after }: { n: MathNode; marks: Marks; befor
 export const Rich = memo(function Rich({ text }: { text: string }) {
   return (
     <>
-      {tie(glue(parseRich(text))).map((t, i) => {
+      {runs(glue(parseRich(text))).map((t, i) => {
         if (t.k === 'br') return <br key={i} />;
         if (t.k === 'text') return <Fragment key={i}>{marked(t, t.s)}</Fragment>;
+        if (t.k === 'run')
+          return (
+            <span key={i} className="m-tied">
+              {t.t.map((x, j) => (x.k === 'math' ? <Formula key={j} n={x.n} marks={x} /> : x.k === 'text' && <Fragment key={j}>{marked(x, x.s)}</Fragment>))}
+            </span>
+          );
         const f = t.k === 'tied' ? t.math : t;
         const { before, after } = t.k === 'tied' ? t : {};
-        return <Formula key={i} n={f.n} marks={f} before={before && marked(before, before.s)} after={after && marked(after, after.s)} />;
+        const near = (before?.s.length ?? 0) + (after?.s.length ?? 0);
+        return <Formula key={i} n={f.n} marks={f} near={near} before={before && marked(before, before.s)} after={after && marked(after, after.s)} />;
       })}
     </>
   );

@@ -203,16 +203,16 @@ function About({ m, onClose }: { m: Method; onClose: () => void }) {
       <h2 className="h2">{m.name}</h2>
       <p>
         <span className="qw-label">이럴 때</span>
-        <Rich text={m.when} />
+        <Rich text={sums(m.when)} />
       </p>
       <p>
         <span className="qw-label">이렇게</span>
-        <Rich text={m.how} />
+        <Rich text={sums(m.how)} />
       </p>
       <div className="qw-ex">
         <span className="qw-label">예를 들면</span>
         <p>
-          <Rich text={m.ex.q} />
+          <Rich text={sums(m.ex.q)} />
         </p>
         <Steps steps={m.ex.a} />
       </div>

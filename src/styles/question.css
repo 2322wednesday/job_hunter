@@ -940,6 +940,7 @@
   color: var(--ink);
   font-weight: 750;
   text-align: center;
+  white-space: nowrap;
 }
 .lv-mid {
   position: relative;

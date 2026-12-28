@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrows, glue, parseRich, richErrors, richPlain, sums, tie } from './rich';
+import { arrows, glue, parseRich, richErrors, richPlain, runs, sums, tie } from './rich';
 
 describe('inline markup', () => {
   it('reads bold, underline, formulas and line breaks', () => {
@@ -37,18 +37,37 @@ describe('inline markup', () => {
     expect(arrows('→ 3칸')).toEqual(['→ 3칸']);
     expect(arrows('$a → b$ → **3 → 4** 끝')).toEqual(['$a → b$', '→ **3 → 4** 끝']);
     expect(arrows('그대로예요')).toEqual(['그대로예요']);
+    // a number that turns into another one
+    const nb = (t: string) => t.replaceAll('~', '\u00a0');
+    expect(arrows('분모는 14 → 28이에요')).toEqual([nb('분모는 14~→~28이에요')]);
+    expect(arrows('분모는 7 → 14 → 28, 분자는 3 → 5')).toEqual([nb('분모는 7~→~14~→~28, 분자는 3~→~5')]);
+    expect(arrows('2 → 4 → 8 → 16 → 32 → 64')).toEqual([nb('2~→~4~→~8~→~16'), '→ 32', '→ 64']);
+    expect(arrows('5 × 4 = 20 → 20 + 3 = 23')).toEqual(['5 × 4 = 20', '→ 20 + 3 = 23']);
+    expect(arrows('차이는 20 → 20 ÷ 4 = 5')).toEqual(['차이는 20', '→ 20 ÷ 4 = 5']);
   });
   it('breaks sums before an operator, and not inside a short ratio', () => {
     const shown = (s: string) =>
-      tie(glue(parseRich(sums(s))))
-        .map((t) => (t.k === 'text' ? t.s : t.k === 'math' ? 'M' : t.k === 'tied' ? `[${t.before?.s ?? ''}M${t.after?.s ?? ''}]` : '/'))
+      runs(glue(parseRich(sums(s))))
+        .map((t) => (t.k === 'text' ? t.s : t.k === 'math' ? 'M' : t.k === 'tied' ? `[${t.before?.s ?? ''}M${t.after?.s ?? ''}]` : t.k === 'run' ? `[${t.t.map((x) => (x.k === 'text' ? x.s : 'M')).join('')}]` : '/'))
         .join('|')
         .replaceAll('\u00a0', '~');
-    expect(shown('360 ÷ 5 × 4 = 288g')).toBe('360 ÷~5 ×~4 =~288g');
+    expect(shown('360 ÷ 5 × 4 = 288g')).toBe('360~÷~5~×~4 =~288g');
+    expect(shown('12,360 ÷ 515 × 1,240 = 29,760g')).toBe('12,360 ÷~515 ×~1,240 =~29,760g');
+    expect(shown('1,520 + 2,940 + 1,440 = 5,900만 원')).toBe('1,520 +~2,940 +~1,440 =~5,900만 원');
+    expect(shown('400 × 3 + 250 × 4 = 2,200')).toBe('400~×~3 +~250~×~4 =~2,200');
+    expect(shown('(45 + 30) × 2 = **150명**')).toBe('(45~+~30)~×~2 =~|150명');
+    expect(shown('KTX는 (1,240 + 360) ÷ 20 = 80m')).toBe('KTX는 (1,240~+~360) ÷~20 =~80m');
+    expect(shown('1,200 × $\\frac{2}{3}$ = 800')).toBe('[1,200~×~M]| =~800');
+    expect(shown('소프트웨어 : 하드웨어 = 3 : 2')).toBe('소프트웨어~:~하드웨어 =~3~:~2');
+    expect(shown('보기가 ①, ②, ④로 줄어요.')).toBe('보기가 ①,~②,~④로 줄어요.');
+    expect(shown('$\\frac{4}{9}$ × (1 + $\\frac{2}{3}$) = 1')).toBe('[M~×~(1~+~M)]| =~1');
+    expect(shown('$\\frac{3}{7}$ × $\\frac{2}{6}$ × $\\frac{1}{5}$')).toBe('[M~×~M~×~M]');
+    expect(shown('계수 B 30 · 5년차 118')).toBe('계수 B 30~· 5년차 118');
+    expect(shown('승·승·패').replaceAll('\u2060', '^')).toBe('승^·승^·패');
     expect(shown('시간은 5 : 4 → 속력은 4 : 5')).toBe('시간은 5~:~4 →~속력은 4~:~5');
-    expect(shown('남자 : 여자 = 2 : 3')).toBe('남자 : 여자 =~2~:~3');
-    expect(shown('600 × $\\frac{8}{15}$ = 320명')).toBe('600 |[×~M]| =~320명');
-    expect(shown('1 − $\\frac{5}{35}$ = **$\\frac{6}{7}$**')).toBe('1 |[−~M]| |[=~M]');
+    expect(shown('남자 : 여자 = 2 : 3')).toBe('남자~:~여자 =~2~:~3');
+    expect(shown('600 × $\\frac{8}{15}$ = 320명')).toBe('[600~×~M]| =~320명');
+    expect(shown('1 − $\\frac{5}{35}$ = **$\\frac{6}{7}$**')).toBe('[1~−~M]| |[=~M]');
     expect(shown('A+ 등급 = 3명')).toBe('A+ 등급 =~3명');
   });
   it('never throws, and reports what is wrong', () => {

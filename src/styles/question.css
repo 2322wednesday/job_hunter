@@ -221,6 +221,12 @@
 .ch-base {
   stroke: var(--line-2);
 }
+.ch-base.zero {
+  stroke-dasharray: 3 3;
+}
+.ch-zero {
+  fill: var(--ink-2);
+}
 .ch-grid {
   stroke: var(--line);
 }

@@ -59,8 +59,10 @@ export interface Label {
 export interface Plot {
   /** [series][column]; null: no value there */
   marks: (Mark | null)[][];
-  /** the line on which bars stand */
+  /** the height of zero: bars stand on it, lines that cross it get a thin line there */
   base?: number;
+  /** lines: a "0" has room at the left end of that line */
+  zero?: boolean;
   /** missing: they do not fit */
   labels?: Label[];
 }
@@ -80,15 +82,25 @@ export function linePlot(v: Values, w: number, h: number, font: number): Plot {
   const pad = font + 11;
   const y = (a: number) => (max === min ? h / 2 : pad + ((max - a) / (max - min)) * (h - 2 * pad));
   const marks = v.map((s) => s.map((t, i) => (valueOf(t) === null ? null : { x: (i + 0.5) * col, y: y(valueOf(t)!), w: 0, h: 0 })));
-  return { marks, labels: besideLines(v, marks, w, font) };
+  const base = min < 0 && max > 0 ? y(0) : undefined;
+  const labels = besideLines(v, marks, w, font, base);
+  if (base === undefined) return { marks, labels };
+  const own = { l: 0, r: 0.65 * font + 3, t: base - font / 2, b: base + font / 2 };
+  const taken = [...marks.flatMap((row) => (row[0] ? [dotAt(row[0])] : [])), ...(labels ?? []).filter((l) => l.col < 2).map((l) => boxOf(l, font))];
+  return { marks, labels, base, zero: !taken.some((b) => hit(own, b)) };
 }
 
 const DOT = 5;
+const dotAt = (m: { x: number; y: number }): Box => ({ l: m.x - DOT, r: m.x + DOT, t: m.y - DOT, b: m.y + DOT });
+const boxOf = (l: Label, font: number): Box => {
+  const half = (widthOf(l.t) * font) / 2;
+  return { l: l.x - half, r: l.x + half, t: l.y - font / 2, b: l.y + font / 2 };
+};
 /** from the edge of a text to a point */
 const far = (s: Box, p: { x: number; y: number }) => Math.hypot(Math.max(s.l - p.x, 0, p.x - s.r), Math.max(s.t - p.y, 0, p.y - s.b));
 
 /** Above or below each point, so that no value lies on another value or on another point, and on as few lines as can be. */
-function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: number): Label[] | undefined {
+function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: number, base?: number): Label[] | undefined {
   const n = v[0].length;
   type Way = { boxes: Box[]; labels: Label[]; cost: number };
   // below, a value is compared with those of the next column only: it must not reach the column after that
@@ -117,16 +129,14 @@ function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: numbe
         // the outer ones stay inside the frame
         return { x: Math.max(half, Math.min(w - half, m.x)), y: m.y + (bits & (1 << k) ? 1 : -1) * (DOT + 2 + font / 2), t: v[s][i], col: i };
       });
-      const boxes = labels.map((l) => {
-        const half = (widthOf(l.t) * font) / 2;
-        return { l: l.x - half, r: l.x + half, t: l.y - font / 2, b: l.y + font / 2 };
-      });
-      if (boxes.some((b, k) => boxes.some((c, j) => j > k && hit(b, c)) || near.some((m) => m !== here[k].m && hit(b, { l: m.x - DOT, r: m.x + DOT, t: m.y - DOT, b: m.y + DOT })))) continue;
+      const boxes = labels.map((l) => boxOf(l, font));
+      if (boxes.some((b, k) => boxes.some((c, j) => j > k && hit(b, c)) || near.some((m) => m !== here[k].m && hit(b, dotAt(m))))) continue;
       // of two points that nearly coincide the value of the higher one stands above
       if (here.some((p, k) => here.some((q, j) => valueOf(v[p.s][i])! > valueOf(v[q.s][i])! && labels[k].y > labels[j].y))) continue;
       let cost = 0;
       for (const [k, b] of boxes.entries()) {
         cost += 0.1 * ((bits >> k) & 1);
+        if (base !== undefined && base > b.t && base < b.b) cost += 0.3;
         // between two points a value belongs to the nearer one
         for (const m of near) if (m !== here[k].m && far(b, m) < far(b, here[k].m)) cost += 0.8;
         const minus = /^[−-]/.test(labels[k].t) ? b.l + 0.7 * font : b.l;
@@ -164,7 +174,7 @@ function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: numbe
 export function besidePoints(at: readonly { x: number; y: number }[], names: readonly string[], frame: Box, font: number): { x: number; y: number }[] {
   type Spot = Box & { x: number; y: number };
   const area = (a: Box, b: Box) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
-  const dots = at.map(({ x, y }) => ({ l: x - DOT, r: x + DOT, t: y - DOT, b: y + DOT }));
+  const dots = at.map(dotAt);
   const spots = at.map(({ x, y }, i): Spot[] => {
     const [half, side, up] = [(widthOf(names[i]) * font) / 2, 8, font / 2 + 7];
     // to the right, above, to the left, below, then the corners

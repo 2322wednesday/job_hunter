@@ -46,6 +46,15 @@ describe('charts of the app', () => {
     expect(placed).toBeGreaterThan(300);
   });
 
+  it('draws the line of zero where a line crosses it, with a 0 where there is room', () => {
+    const { base, zero, marks } = linePlot([['8.2%', '−3.4%', '1.3%']], 300, 118, FONT);
+    expect(marks[0][0]!.y).toBeLessThan(base!);
+    expect(marks[0][1]!.y).toBeGreaterThan(base!);
+    expect(zero).toBe(true);
+    expect(linePlot([['8.2%', '3.4%', '0%']], 300, 118, FONT).base).toBeUndefined();
+    expect(linePlot([['0.1%', '−9%', '9%', '4%', '3%', '2%', '1%', '3%', '4%', '5%', '6%', '7%', '1%', '2%']], 300, 118, FONT).zero).toBe(false);
+  });
+
   it('keeps values off a minus sign and inside the frame', () => {
     // wide values on many columns: the outer ones would hang over the edge
     const { labels } = linePlot([['100.0%', '103.7%', '107.4%', '111.1%', '114.8%', '118.5%', '122.2%', '125.9%']], 300, 160, FONT);

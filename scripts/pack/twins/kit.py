@@ -432,6 +432,8 @@ def sound(text):
     last = t[-1:]
     if '가' <= last <= '힣':
         return {0: '', 8: 'l'}.get((ord(last) - 0xAC00) % 28, 'c')
+    if re.search(r'(?:^|[\d ])[km]?g$', t):
+        return 'c'  # 그램
     if last.isascii() and last.isalpha():
         return {'L': 'l', 'R': 'l', 'M': 'c', 'N': 'c'}.get(last.upper(), '')
     return _SOUND.get(last)
@@ -451,9 +453,10 @@ def particle(after, text, ours=False):
 
 
 def josa(value, one):
-    """josa(28.7 as Fraction or text, '로') → the particle that fits, where the kit cannot see it: behind a bracket"""
+    """josa(28.7 as Fraction or text, '로') → the particle or ending (이에요, 이라서) that fits, where the kit cannot see it: behind a bracket, in a text
+    that Python puts together"""
     t = value if isinstance(value, str) else shown(value, False)
-    return particle(one, t)
+    return particle(one, t, ours=True)
 
 
 # ---------------------------------------------------------------- blocks of a template

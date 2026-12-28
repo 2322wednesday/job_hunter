@@ -92,7 +92,8 @@ The names `right`, `at`, `places`, `mark` and `marks` belong to the kit in templ
 
 - Values take the look of the number they replace (thousands separator, decimals). `approx(x)` rounds to the decimals of the
   book, `approx(x, 1)` to one. Particles after a number, a mark (②가, ③이) or a `[[name]]` (은/는, 이/가, 을/를, 과/와, 으로/로,
-  이라고/라고, 이라는/라는, 이었/였) follow what is written there now; behind a bracket, `josa(value, '은')`.
+  이라고/라고, 이라는/라는, 이었/였) follow what is written there now; behind a bracket or in a text that Python builds,
+  `josa(value, '은')`, also `josa(n, '이에요')`.
 - One number, two meanings: 20% and 20분 need two keys. If both really are the same quantity, say `same='20'`. Equal numbers
   without a unit (`= 6` twice, for two things) are the most frequent mistake: give them longer keys or write the sentence as
   a template.
@@ -212,7 +213,8 @@ do but to give the numbers. Look at the pictures (`run.py pictures`) all the sam
 
 - `ans` and each wrong chart are the values from left to right; of several series (`names=['남성', '여성']`) a list for each.
   Round them first. `kind`: bar, line, pie, stack; `flat=True`: the bars lie; `mark='%'` behind every value; `title=` when the
-  pictures have one. Every value is printed in the chart, also when the book only draws a scale.
+  pictures have one. Every value is printed in the chart, also when the book only draws a scale; bars stand on zero, and a line
+  that crosses zero gets a thin line there with a 0.
 - Take kind, names and unit from the pictures (`run.py pictures`). Their words (`alt`, in `run.py show`) hold the values; the kit
   compares `ans` with those of the right one, and more generously where they were only read off the scale.
 - The wrong ones make the question. See what is wrong in those of the book: usually one or two values, and never one that a

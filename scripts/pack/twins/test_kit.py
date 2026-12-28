@@ -267,6 +267,8 @@ class Kit(unittest.TestCase):
                                     ('②', '이 정답이다', '가 정답이다'), ('③', '가 정답이다', '이 정답이다'), ('①, ④', '은 옳다', '는 옳다'), ('ㄹ', '으로', '로'), ('ㄷ', '는', '은'), ('서울', '라는', '이라는'),
                                     ('부산', '였으며', '이었으며'), ('제주', '이었다.', '였다.'), ('5', '이었다.', '였다.'), ('8', '는데', '는데')]:
             self.assertEqual(kit.particle(after, number), want, number)
+        for value, one, want in [(5, '이에요', '예요'), (30, '예요', '이에요'), ('12kg', '예요', '이에요'), (kit.F(1, 3), '예요', '이에요'), (8, '라서', '이라서'), (24, '은', '는'), ('28.7', '으로', '로')]:
+            self.assertEqual(kit.josa(value, one), want, value)
 
     def test_drawing(self):
         self.assertEqual([kit.Draw()('0.6', ['0.6', '0.75']), kit.Draw()('월요일', ['월요일', '화요일']), kit.Draw()(True, [True, False]), kit.Draw()('12', ['12', '15'])], [F(3, 5), '월요일', True, '12'])

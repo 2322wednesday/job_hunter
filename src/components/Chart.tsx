@@ -158,8 +158,14 @@ function Columns({ b, series, w, font, still }: Drawn & { still?: boolean }) {
               {parts.length > 1 && names(list, kind === 'line')}
               <svg className="ch-plot" width={width} height={h} aria-hidden onPointerLeave={(e) => e.pointerType === 'mouse' && setAt(undefined)}>
                 {at !== undefined && <rect className="ch-at" x={(at * width) / n} y="0" width={width / n} height={h} rx="6" />}
+                {kind === 'line' && plot.base !== undefined && <path className="ch-base zero" d={`M${plot.zero ? font : 0} ${plot.base}H${width}`} />}
                 <Marks kind={kind} series={list} plot={plot} />
-                {plot.base !== undefined && <path className="ch-base" d={`M0 ${plot.base}H${width}`} />}
+                {kind !== 'line' && plot.base !== undefined && <path className="ch-base" d={`M0 ${plot.base}H${width}`} />}
+                {plot.zero && (
+                  <text className="ch-zero" x="0" y={plot.base} dy=".35em">
+                    0
+                  </text>
+                )}
                 {beside &&
                   plot.labels!.map((l, i) => (
                     <text

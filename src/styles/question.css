@@ -230,7 +230,10 @@
 .ch-at {
   fill: var(--surface);
 }
+/* a little wider than the drawing: digits are not equally wide in all fonts */
 .ch-scroll {
+  margin: 0 -4px;
+  padding: 0 4px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
@@ -241,6 +244,7 @@
 }
 .ch-plot {
   display: block;
+  overflow: visible;
 }
 .ch-v {
   fill: var(--ink);
@@ -273,7 +277,7 @@
 }
 .ch .steps > :not(.ch-high) {
   width: max-content;
-  max-width: 200%; /* of its column */
+  max-width: 165%; /* of its column: the outer ones begin at the frame, not in the middle of their column */
 }
 .ch-x > .on,
 .ch-values > .on {
@@ -291,6 +295,7 @@
 }
 .ch-values {
   font-weight: 600;
+  white-space: nowrap;
 }
 .ch-values > .off {
   opacity: 0.45;
@@ -324,11 +329,19 @@
   align-items: center;
   gap: 5px;
   font-weight: 600;
+  white-space: nowrap;
 }
 .ch-bar > i {
+  flex: none;
   height: 14px;
   border-radius: 0 4px 4px 0;
   background: var(--s);
+}
+.ch-bar.down {
+  flex-direction: row-reverse;
+}
+.ch-bar.down > i {
+  border-radius: 4px 0 0 4px;
 }
 .ch-parts {
   display: flex;
@@ -358,6 +371,9 @@
   flex: 1;
   align-items: center;
   gap: 14px;
+}
+.ch-pies.many {
+  flex-wrap: wrap;
 }
 .ch-pies.many .ch-pie {
   flex-direction: column;
@@ -633,6 +649,10 @@
   padding: 8px 6px 5px;
   border: 0;
   pointer-events: none;
+}
+/* one that is wider than the choice can be moved sideways; a tap still chooses */
+.choice-t .ch-scroll.wide {
+  pointer-events: auto;
 }
 .choice.struck:not(.right, .wrong, .sel) {
   background: var(--surface);

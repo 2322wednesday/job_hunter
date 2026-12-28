@@ -9,7 +9,9 @@ export function valueOf(v: string): number | null {
 }
 
 /** about how wide a text is, in font sizes; rather too much than too little */
-export const widthOf = (t: string): number => [...t].reduce((w, c) => w + (/[\d−+~]/.test(c) ? 0.62 : /[.,:·'’|\s]/.test(c) ? 0.34 : /[%△▲▽▼ᄀ-ￜMW]/.test(c) ? 0.98 : 0.68), 0);
+export const widthOf = (t: string): number => [...t].reduce((w, c) => w + (/[\d−+~]/.test(c) ? 0.65 : /[.,:·'’|\s]/.test(c) ? 0.34 : /[%△▲▽▼ᄀ-ￜMW]/.test(c) ? 0.98 : 0.68), 0);
+
+export const longest = (texts: readonly string[]) => Math.max(...texts.map(widthOf));
 
 export interface XLabels {
   low: string[];
@@ -82,11 +84,20 @@ export function linePlot(v: Values, w: number, h: number, font: number): Plot {
 }
 
 const DOT = 5;
+/** from the edge of a text to a point */
+const far = (s: Box, p: { x: number; y: number }) => Math.hypot(Math.max(s.l - p.x, 0, p.x - s.r), Math.max(s.t - p.y, 0, p.y - s.b));
 
 /** Above or below each point, so that no value lies on another value or on another point, and on as few lines as can be. */
 function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: number): Label[] | undefined {
   const n = v[0].length;
   type Way = { boxes: Box[]; labels: Label[]; cost: number };
+  // below, a value is compared with those of the next column only: it must not reach the column after that
+  const reach = (i: number) => {
+    const half = (longest(v.map((row) => row[i])) * font) / 2;
+    const x = Math.max(half, Math.min(w - half, ((i + 0.5) * w) / n));
+    return [x - half, x + half];
+  };
+  for (let i = 2; i < n; i++) if (reach(i - 2)[1] + 2 > reach(i)[0]) return undefined;
   const lineY = (s: number, x: number) => {
     const row = marks[s];
     for (let i = 1; i < n; i++) {
@@ -97,6 +108,8 @@ function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: numbe
   };
   const waysOf = (i: number): Way[] => {
     const here = marks.flatMap((row, s) => (row[i] ? [{ s, m: row[i]! }] : []));
+    /** the points of this column and of the ones beside it */
+    const near = marks.flatMap((row) => row.slice(Math.max(0, i - 1), i + 2)).filter((m) => m !== null);
     const out: Way[] = [];
     for (let bits = 0; bits < 2 ** here.length; bits++) {
       const labels = here.map(({ s, m }, k) => {
@@ -108,11 +121,14 @@ function besideLines(v: Values, marks: (Mark | null)[][], w: number, font: numbe
         const half = (widthOf(l.t) * font) / 2;
         return { l: l.x - half, r: l.x + half, t: l.y - font / 2, b: l.y + font / 2 };
       });
-      const dots = here.map(({ m }) => ({ l: m.x - DOT, r: m.x + DOT, t: m.y - DOT, b: m.y + DOT }));
-      if (boxes.some((b, k) => boxes.some((c, j) => j > k && hit(b, c)) || dots.some((d, j) => j !== k && hit(b, d)))) continue;
+      if (boxes.some((b, k) => boxes.some((c, j) => j > k && hit(b, c)) || near.some((m) => m !== here[k].m && hit(b, { l: m.x - DOT, r: m.x + DOT, t: m.y - DOT, b: m.y + DOT })))) continue;
+      // of two points that nearly coincide the value of the higher one stands above
+      if (here.some((p, k) => here.some((q, j) => valueOf(v[p.s][i])! > valueOf(v[q.s][i])! && labels[k].y > labels[j].y))) continue;
       let cost = 0;
       for (const [k, b] of boxes.entries()) {
         cost += 0.1 * ((bits >> k) & 1);
+        // between two points a value belongs to the nearer one
+        for (const m of near) if (m !== here[k].m && far(b, m) < far(b, here[k].m)) cost += 0.8;
         const minus = /^[−-]/.test(labels[k].t) ? b.l + 0.7 * font : b.l;
         for (let s = 0; s < marks.length; s++)
           for (let part = 0; part <= 8; part++) {
@@ -161,10 +177,12 @@ export function besidePoints(at: readonly { x: number; y: number }[], names: rea
       const cost = (s: Spot, k: number) =>
         dots.reduce((sum, d) => sum + area(s, d), 0) +
         out.reduce((sum, o, j) => sum + (o && j !== i ? area(s, o) : 0), 0) +
+        // a name that is about as near to another point could be the name of that one
+        at.reduce((sum, p, j) => sum + (j !== i ? 6 * Math.max(0, far(s, at[i]) + 3 - far(s, p)) : 0), 0) +
         (s.l < frame.l || s.r > frame.r || s.t < frame.t || s.b > frame.b ? 1e4 : 0) +
         k * 0.01;
       const costs = list.map(cost);
-      out[i] = list[costs.indexOf(Math.min(...costs))];
+      out[i] = list[costs.reduce((best, c, k) => (c < costs[best] ? k : best), 0)];
     }
   }
   return out.map((s) => ({ x: s!.x, y: s!.y }));
@@ -200,7 +218,7 @@ export function barPlot(v: Values, w: number, h: number, font: number): Plot {
       if (
         box.l < -1 ||
         box.r > w + 1 ||
-        boxes.some((b) => hit({ ...b, r: b.r + 2 }, { ...box, r: box.r + 2 })) ||
+        boxes.some((b) => hit({ ...b, r: b.r + 3 }, { ...box, r: box.r + 3 })) ||
         bars.some((b) => b !== m && hit(box, { l: b.x, r: b.x + b.w, t: b.y, b: b.y + b.h }))
       )
         return { marks, base: y(0) };
@@ -235,13 +253,13 @@ export function stackPlot(v: Values, w: number, h: number, font: number): Plot {
   return { marks, base: h, labels: fits ? labels : undefined };
 }
 
-/** Whole steps of 1, 2 or 5 that cover the values: about `want` of them. */
+/** Whole steps of 1, 2 or 5 that cover the values: about `want` of them, and never only one. */
 export function ticks(min: number, max: number, want = 4): number[] {
   const raw = (max - min || 1) / want;
   const ten = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 5, 10].map((s) => s * ten).find((s) => s >= raw * 0.99)!;
   const from = Math.floor(min / step);
-  return Array.from({ length: Math.ceil(max / step) - from + 1 }, (_, i) => Number(((from + i) * step).toPrecision(12)));
+  return Array.from({ length: Math.max(2, Math.ceil(max / step) - from + 1) }, (_, i) => Number(((from + i) * step).toPrecision(12)));
 }
 
 const TURN = 2 * Math.PI;

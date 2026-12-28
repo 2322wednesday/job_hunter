@@ -66,6 +66,24 @@ describe('charts of the app', () => {
     expect(first.labels![0].y).toBeGreaterThan(first.marks[0][0]!.y);
   });
 
+  it('writes the larger one of two close values above the other', () => {
+    let seed = 3;
+    const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    let close = 0;
+    for (let k = 0; k < 3000; k++) {
+      const v = [0, 1].map(() => Array.from({ length: 5 }, () => String(Math.round(100 + next() * 100))));
+      const plot = linePlot(v, 339, 160, 11.7);
+      if (!plot.labels) continue;
+      for (let i = 0; i < 5; i++) {
+        const [a, b] = [0, 1].map((s) => ({ v: Number(v[s][i]), y: plot.labels![2 * i + s].y }));
+        if (a.v === b.v) continue;
+        if (Math.abs(a.v - b.v) < 3) close++;
+        expect(a.y < b.y, `${a.v} and ${b.v}`).toBe(a.v > b.v);
+      }
+    }
+    expect(close).toBeGreaterThan(100);
+  });
+
   it('names points without covering other names, points or the frame', () => {
     const frame = { l: 0, r: 300, t: 0, b: 200 };
     const at = [[20, 100], [60, 120], [100, 95], [112, 100], [124, 92], [292, 100], [150, 6], [160, 194]].map(([x, y]) => ({ x, y }));

@@ -91,6 +91,15 @@ class Tables(unittest.TestCase):
 
         self.problem('is written down', ASK, fn, keep='years')
 
+        def planned(r):
+            tw, odd = visitors()(r), 4
+            if not r:
+                odd = r.odd(4)
+            tw.says[3] = say('4월 방문자는 서관이 동관보다 많다.', odd != 4, tw.says[3].why)
+            return tw
+
+        self.problem('is written down', ASK, planned, keep='years')
+
     def test_explanation_fits_the_truth(self):
         def fixed(says, *_):
             says[1].why = says[1].why.replace('{옳은|옳지 않은}', '옳은')
@@ -544,6 +553,12 @@ class Tables(unittest.TestCase):
         g = graphs([1, 2], [1, 2], [2, 1], [2, 2], x=['a', 'b'])
         with self.assertRaises(kit.Skip):
             g.make([2, 1], 0, random.Random(1))
+        with self.assertRaisesRegex(kit.Wrong, 'the shares of a wrong chart make 110'):
+            graphs([60, 50], [40, 60], [30, 70], [20, 80], x=['a', 'b'], kind='pie').make([50, 50], 1, random.Random(1))
+        g = graphs([100, 50], [100, 51], ['100.5', 50], [90, 50], [100, 60], [80, 50], [100, 70], x=['a', 'b'], digits=1)
+        g.make([100, 50], 1, random.Random(1))  # 0.5 less is not to be seen
+        for i in range(20):
+            self.assertNotIn([F('100.5'), 50], [[*map(F, v)] for v in g.make([100, 50], 1, random.Random(i))])
         g = graphs([1, 2], [1, 2], [2, 1], [2, 2], [3, 1], [3, 2], x=['a', 'b'])
         for seed in range(12):
             got = g.make([2, 1], 2, random.Random(seed))

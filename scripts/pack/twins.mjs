@@ -2,6 +2,7 @@
 // Builds the file of number-changed questions and quick solutions (docs/TWINS.md).
 //   node scripts/pack/twins.mjs              <data>/twins/**/*.py → <data>/packs/twins.json, and its row in <data>/index.json
 //   node scripts/pack/twins.mjs --sample     scripts/pack/twins/sample.py → src/content/sample.twins.json
+//   node scripts/pack/twins.mjs [--sample] --check    writes nothing: is the file what its source gives today?
 //   node scripts/pack/twins.mjs --find <id> <key>    what the learner saw who reported "<id> · 숫자 바꿈 <key>" (an older
 //                                            file: git show <commit>:packs/twins.json in the data folder, then --in <file>)
 // The file gets a new version only when it changed. Texts are checked like those of the packs.
@@ -15,7 +16,7 @@ import { blockImages, blockTexts, decodePack } from '../../src/pack/format.ts';
 import { decodeTwins, gistOf, keyOf, packTwins, TWINS_ID, withNumbers } from '../../src/pack/twins.ts';
 import { blockLines, checkBlocks, DATA, readJson, ROOT } from './raw.mjs';
 
-const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { sample: { type: 'boolean' }, find: { type: 'boolean' }, in: { type: 'string' } } });
+const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: { sample: { type: 'boolean' }, check: { type: 'boolean' }, find: { type: 'boolean' }, in: { type: 'string' } } });
 const sample = opt.sample || (opt.find && positionals[0]?.startsWith('sample-'));
 const target = sample ? path.join(ROOT, 'src/content/sample.twins.json') : path.join(DATA, 'packs/twins.json');
 const modules = sample ? [path.join(ROOT, 'scripts/pack/twins/sample.py')] : globSync('twins/**/*.py', { cwd: DATA }).sort().map((f) => path.join(DATA, f));
@@ -141,6 +142,10 @@ const rows = (x) => `{\n${Object.entries(x).map(([id, v]) => `${JSON.stringify(i
 const fileOf = (version) => Buffer.from(`${JSON.stringify({ format: 'jobhunter.twins.v1', id: TWINS_ID, version, title }).slice(0, -1)},"questions":${rows(questions)}${Object.keys(quick).length ? `,"quick":${rows(quick)}` : ''}}\n`);
 // byte by byte: the index below tells the phone size and checksum of the file that lies in the folder
 const same = old && fileOf(old.version).equals(readFileSync(target));
+if (opt.check) {
+  console.log(`${path.relative(ROOT, target)} is ${same ? 'up to date' : `NOT what its source gives: node scripts/pack/twins.mjs${sample ? ' --sample' : ''}`}`);
+  process.exit(same ? 0 : 1);
+}
 // the phone takes only higher versions, also when the file itself was lost
 const version = same ? old.version : Math.max(old?.version ?? 0, index.twins?.[0]?.version ?? 0) + 1;
 const bytes = fileOf(version);

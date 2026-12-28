@@ -34,7 +34,8 @@ def _letters(s, let, unknown):
 
 def _plain(s, let):
     """LaTeX and the signs of a text as one line of arithmetic; whatever has no value becomes ' ? '"""
-    for a, b in (('{,}', ','), ('\\left', ''), ('\\right', ''), ('\\$', ''), ('\\%', '%')):
+    s = re.sub(r'(?<=[\d)])([²³])', lambda m: '^2' if m[1] == '²' else '^3', s)
+    for a, b in (('**', ''), ('{,}', ','), ('\\left', ''), ('\\right', ''), ('\\$', ''), ('\\%', '%')):
         s = s.replace(a, b)
     s = re.sub(r'\\[,;:! ]|\\quad|\\qquad', ' ', s)
     s = re.sub(r'(?<=\d)\((%p?|[가-힣]{1,4})\)', r'\1', s)  # 18.9(%), 320(명): the unit
@@ -63,6 +64,7 @@ def _plain(s, let):
     s = re.sub(r'\\sqrt\s*\{', ' sqrt{', s)
     for a, b in (('\\times', '*'), ('×', '*'), ('\\div', '/'), ('÷', '/'), ('\\cdot', '*'), ('−', '-'), ('–', '-'), ('\\fallingdotseq', '≒'), ('\\approx', '≒'), ('≈', '≒')):
         s = s.replace(a, b)
+    s = re.sub(r'(?<=[가-힣]) -(?=[\d(])', ' , -', s)  # "2,574이니 −2,574": a value below zero, nothing is taken away
     s = re.sub(r'\^\{', '**(', s).replace('^', '**')
     s = s.replace('{', '(').replace('}', ')').replace('[', '(').replace(']', ')')
     return re.sub(r'\\[a-zA-Z]+', ' ? ', s)
@@ -187,7 +189,7 @@ def ratios(s, let=None):
     return out, rest
 
 
-def equations(s, let=None):
+def equations(s, let=None, strict=False):
     """[(text, holds)] for each pair of neighbours in a chain of equations. let = {'x': value of the unknown}"""
     toks = _tokens(s, let or {})
     marks = [i for i, t in enumerate(toks) if t[0] == '=']
@@ -197,10 +199,50 @@ def equations(s, let=None):
         b = _side(toks[i + 1 : marks[j + 1] if j + 1 < len(marks) else len(toks)], True)
         if not a or not b:
             continue
+        units = [x[0][1][1] if [k for k, _ in x[0]] == ['n', 'u'] else '' for x in (a, b)]
+        if all(units) and units[0] != units[1]:
+            continue  # 1시간 = 60분
         digits = [len(v.partition('.')[2]) for k, v in b[0] if k == 'n']
         rounded = len(digits) == 1 and (toks[i][1] == '≒' or digits[0])
         slack = F(51, 100) / 10 ** digits[0] if rounded else F(1, 10**6)
         ok = any(abs(x - y) <= slack for x in a[1] for y in b[1])
+        if strict and ok:
+            pct = [any(k == '%' for k, _ in x) for x in (a[0], b[0])]
+            product = [any(t in (('o', '*'), ('o', '/')) for t in x) for x in (a[0], b[0])]
+            left = {_value(a[0], True)} if pct[0] and product[0] and not pct[1] else a[1]
+            right = {_value(b[0], True)} if pct[1] and product[1] and not pct[0] else b[1]
+            ok = any(abs(x - y) <= (slack if toks[i][1] == '≒' else F(1, 10**6)) for x in left for y in right)
         words = f"{''.join(v for _, v in a[0])} {toks[i][1]} {''.join(v for _, v in b[0])}"
         out.append((re.sub(r'\s+', ' ', words), ok))
+    return out
+
+
+_LIMIT = re.compile(r'(\d[\d,]*(?:\.\d+)?)(%p|%)으?로[^.\d]{0,14}?(\d[\d,]*(?:\.\d+)?)\2\s?(이상|이하|미만|초과|보다 (?:높|크|많)|보다 (?:낮|작|적))(?!인\s)')  # not "25%로 30% 이상인 해는 없다"
+_RESULT = re.compile(r'\s*(-?(?:\d[\d,]*(?:\.\d+)?|\$-?\\frac\{\d+\}\{\d+\}\$)%?)p?[가-힣A-Za-z㎡℃]*\s*(?:[.,]\s|[.,]?$)')
+
+
+def claims(s, let=None):
+    """[(text, holds)] for what is said without "=": "300 × 0.6 → 180", "180 > 150", "19.6%로 20% 미만", "30% − 25% = 5%" (%p)"""
+    s, out = s.replace('**', '').replace('−', '-'), []
+    parts = s.split('→')
+    for a, b in zip(parts, parts[1:]):
+        # only a sum of plain numbers right before the arrow, and nothing but its result behind it
+        a, m = re.split(r'[=≒<>]|[.,:;](?=\s)', a)[-1], _RESULT.match(b)
+        if not m or re.search(r'\([-+×÷]', a):
+            continue
+        x, y = _side(_tokens(a, {}), False), _side(_tokens(m[1], {}), True)
+        if x and y and any(k == 'o' and v in '*/+-' for k, v in [t for t in x[0] if t[0] != ' '][1:]):
+            out.append((f'{a.strip()[-30:]} → {b.strip()[:20]}', any(abs(v - w) <= F(1, 10**6) for v in x[1] for w in y[1])))
+    t = s.replace('$', '')
+    for m in re.finditer('[<>]', t):
+        a, b = re.split('[<>=≒→]', t[: m.start()])[-1], re.split('[<>=≒→]', t[m.end() :])[0]
+        x, y = _side(_tokens(a, {}), False), _side(_tokens(b, {}), True)
+        if x and y:
+            out.append((t[max(0, m.start() - 20) : m.end() + 14], (min(x[1]) < min(y[1])) == (m[0] == '<')))
+    for m in re.finditer(r'(\d[\d.,]*)%\s?-\s?(\d[\d.,]*)%\s?[=≒]\s?(\d[\d.,]*)%(?!p)', s):
+        out.append((m[0] + ' (%p)', False))
+    for m in _LIMIT.finditer(s):
+        x, y = (F(m[i].replace(',', '')) for i in (1, 3))
+        w = m[4]
+        out.append((m[0], x >= y if w == '이상' else x <= y if w == '이하' else x < y if w == '미만' or w[-1] in '낮작적' else x > y))
     return out

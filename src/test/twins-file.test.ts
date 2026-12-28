@@ -93,6 +93,10 @@ const shown = (f: TwinFile, id: string) => {
 const SLOW = 60_000; // each of these starts other programs
 
 describe('the kit that changes the numbers', () => {
+  it('is what the sample of the app was made with', { timeout: SLOW }, () => {
+    const got = spawnSync('node', ['scripts/pack/twins.mjs', '--sample', '--check'], { encoding: 'utf8' });
+    expect(got.stdout + got.stderr).toContain('src/content/sample.twins.json is up to date');
+  });
   it.each(['test_kit.py', 'test_tables.py', 'test_quick.py'])('passes its own tests: %s', { timeout: SLOW }, (file) => {
     const r = spawnSync('python3', [`scripts/pack/twins/${file}`], { encoding: 'utf8' });
     expect(r.status, r.stderr).toBe(0);

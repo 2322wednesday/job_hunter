@@ -10,7 +10,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import kit  # noqa: E402
 from kit import *  # noqa: E402, F403
-from sums import equations, ratios  # noqa: E402
+from sums import claims, equations, ratios  # noqa: E402
 
 TEAM = {
     'id': 'xx-quick-01',
@@ -87,12 +87,31 @@ class Quick(unittest.TestCase):
             with self.assertRaisesRegex(kit.Wrong, 'one to three methods'):
                 quick(way, '1')
 
+    def test_mistakes_behind_bold_and_arrows_are_found(self):
+        end = '**[[now]]명**'
+        self.problem('this does not hold: 180 * 2 = 198', TEAM, team('[[men]] × 2 = **[[now]]명**'))
+        self.problem('this does not hold: 180 × 2 → 198명', TEAM, team('[[men]] × 2 → [[now]]명', end))
+        self.problem('this does not hold: 180 > 198', TEAM, team('[[men]] > [[now]]', end))
+        self.problem('this does not hold: 10% - 5% = 5% (%p)', TEAM, team('[[up]]% − [[down]]% = [[up - down]]%', end))
+        self.problem('this does not hold: 10%로 20% 이상', TEAM, team('남자는 [[up]]%로 20% 이상이에요.', end))
+        self.problem('this does not hold: 180 * 10% = 1,800명', TEAM, team('[[men]] × [[up]]% = [[men * up]]명', end))
+        self.problem('the last step has to come to the answer', TEAM, team('올해 남자는 [[now]]명이니 **[[men]]명**'))
+        self.problem('names turned round?', TEAM, team(lambda v: lever(('남자', -v['down']), ('여자', v['up']), ('전체', v['g']), mark='%', signed=True), end))
+        self.problem('but the multiples are ①, ⑤', TEAM, team('올해 남자는 10의 배수예요.[[sifted(lambda v: v == now)]]', end))
+        self.problem('a value below zero with a word for the direction', TEAM, team('여자는 −[[down]]% 줄었어요.', end))
+        self.problem('is no choice in this version', TEAM, team('[[at(7)]]은 작년 값이에요.', end))
+        self.problem('보기에 있는 199 is not among the choices', TEAM, team(tip='보기에 있는 [[now + 1]]명은 작년 인원이에요.'))
+        self.problem('is not worked out: join the texts', TEAM, team('[["작년 남자는 [[" + "men]]명"]]', end))
+        self.problem('needs {…}', TEAM, team('$2^11$이에요.', end))
+        self.assertEqual(made(TEAM, team('$2^{11}$은 [[2 ** 11]]이에요.', end))[1], [])
+
     def test_hints(self):
         self.hint('해요체, please: …**', TEAM, team('올해 남자는 **[[now]]명**이다.'))
         self.hint('⟪17⟫', TEAM, team('17의 배수를 찾아요.', '**[[now]]명**'))
         self.hint('6 steps: is there a shorter way?', TEAM, team(*['한 걸음씩 가요.'] * 5, '**[[now]]명**'))
         self.hint('the answer in the last step in **…**', TEAM, team('[[now]]명'))
         self.hint('no tip=', TEAM, team(tip=''))
+        self.hint('it names the answer here', TEAM, team(tip='작년 남자는 [[men if men == 180 else now]]명이에요.'))
         # what is always the same, or a year, may be written down
         self.assertEqual(made(TEAM, team('100명당 1 − [[pct(down)]]만 봐요. 60초면 2025년에도 돼요.', '**[[now]]명**'))[2], [])
 
@@ -119,18 +138,26 @@ class Quick(unittest.TestCase):
             n = (1 + F(int(re.search(r'(\d+)% 늘고', v['stem'])[1]), 100)).numerator
             left = ['①②③④⑤'[i] for i, c in enumerate(v['choices']) if int(c.replace(',', '')[:-1]) % n == 0]
             said = v['quick'].get('sift', '')
-            self.assertEqual(re.findall('[①-⑤]', said), [] if len(left) == 5 else left)
+            self.assertEqual(re.findall('[①-⑤]', said), left if len(left) < 4 else [])  # one choice less is not worth a line
             self.assertEqual('뿐이에요' in said, len(left) == 1)
-            self.assertEqual(not said, len(left) == 5)
+            self.assertEqual(not said, len(left) > 3)
         # the same in the middle of a step
         v = made(TEAM, team('끝자리는 [[now % 10]]이에요.[[sifted(lambda v: v % 10 == now % 10)]]', '**[[now]]명**'))
         self.assertEqual(v[1], [])
         self.assertEqual(v[3]['quick']['steps'][0], '끝자리는 8이에요. 보기가 ②, ③으로 줄어요.')
+        # what is excluded once stays excluded, and is said once
+        last, big = '[[sifted(lambda v: v % 10 == now % 10)]]', '[[sifted(lambda v: v > men)]]'
+        v = made(TEAM, team(f'끝자리는 [[now % 10]]이에요.{last}', f'작년의 [[men]]명보다 많아요.{big}', f'끝자리를 다시 봐요.{last}', '**[[now]]명**'))
+        self.assertEqual((v[1], v[3]['quick']['steps'][1:3]), ([], ['작년의 180명보다 많아요.', '끝자리를 다시 봐요.']))
+        v = made(TEAM, team(f'작년의 [[men]]명보다 많아요.{big}', f'끝자리는 [[now % 10]]이에요.{last}', '200보다 작아요.[[sifted(lambda v: v < now + 1 and v > now - 5)]]', '**[[now]]명**', keep='200'))
+        self.assertEqual((v[1], v[3]['quick']['steps'][:3]), ([], ['작년의 180명보다 많아요. 보기가 ②, ③, ④, ⑤로 줄어요.', '끝자리는 8이에요. 보기가 ②, ③으로 줄어요.', '200보다 작아요. 보기에서 ③뿐이에요.']))
 
     def test_particles_follow_the_numbers(self):
         """also behind bold and after a ratio, and in the version of the book"""
         for number, said in ((3, '비는 4 : 3이에요. **3**을 더하면 3과 같아요'), (2, '비는 4 : 2예요. **2**를 더하면 2와 같아요')):
             self.assertEqual(kit.fill('비는 4 : [[n]]이에요. **[[n]]**을 더하면 [[n]]와 같아요', {'n': number}, False, ours=True).translate(kit.BACK), said)
+        for behind, after_three, after_two in (('"라서', '"이라서', '"라서'), ('와의 차이', '과의 차이', '와의 차이'), ('로는 ', '으로는 ', '로는 '), ('는?', '은?', '는?'), ('는: ', '은: ', '는: '), ('로부터 ', '으로부터 ', '로부터 ')):
+            self.assertEqual((kit.particle(behind, '3', True), kit.particle(behind, '2', True)), (after_three, after_two))
 
     def test_helpers(self):
         self.assertEqual([ratio_of(20, 12), ratio_of('0.6', F(3, 4)), ratio_of(5, 10, 15), ratio_of(3000, 1)], ['5 : 3', '4 : 5', '1 : 2 : 3', '3,000 : 1'])
@@ -251,6 +278,23 @@ class Statements(unittest.TestCase):
                 ended = ended or t.get('end', False)
                 self.assertEqual(ended, len(left) == 1)
             self.assertEqual(left, {v['answer'] - 1})
+
+
+class Claims(unittest.TestCase):
+    """what is said without "=", and what is no claim at all"""
+
+    def test_claims(self):
+        for t, holds in (
+            ('300 × 0.6 → 180', [True]), ('300 × 0.6 → 190', [False]), ('(3 + 5) × 2 → 16개', [True]), ('$\\frac{3}{4}$ × 20 → 15', [True]), ('$\\frac{3}{4}$ × 20 → 16', [False]),
+            ('1.2 > 1.15', [True]), ('$\\frac{1}{3}$ < $\\frac{1}{4}$', [False]), ('19.6%로 20% 미만', [True]), ('19.6%로 20% 이상', [False]), ('25%로 30% 이상인 해는 없으므로', []), ('25% − 20% = 5%', [False]), ('25% − 20% = 5%p', []),
+            ('남은 1은 3의 $\\frac{1}{3}$ → 60 × $\\frac{1}{3}$ = 20분', []), ('−12(−2배) → −6(+6)', []), ('1, 2, 3, A, 5 → 1씩 커져요', []), ('시간비 3 : 2 → 거꾸로 2 : 3', []),
+        ):
+            self.assertEqual([ok for _, ok in claims(t)], holds, t)
+
+    def test_equations_that_are_none(self):
+        self.assertEqual([equations(t, strict=True) for t in ('1시간 = 60분', '1gal = 3.78L')], [[], []])
+        self.assertEqual([ok for _, ok in equations('11² = 121, 2³ = 8, 5² = 26', strict=True)], [True, True, False])
+        self.assertEqual([ok for _, ok in equations('39 × 66 = 2,574이니 −2,574', strict=True)], [True])
 
 
 class Methods(unittest.TestCase):

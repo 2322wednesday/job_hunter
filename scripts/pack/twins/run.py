@@ -254,6 +254,8 @@ def main(argv):
         return pictures(args[0], args[1:])
     files = [a for a in args if a.endswith('.py')]
     load(files)
+    if any(a.startswith('sample-') for a in args):
+        load([HERE / 'sample.py'])
     ids = [a for a in args if a in QUESTIONS]
     unknown = [a for a in args if a not in files and a not in QUESTIONS and not a.lstrip('v').isdigit()]
     if unknown:
@@ -291,12 +293,12 @@ def main(argv):
                 if k <= len(got[0]):
                     v = got[0][k - 1] if k else {**QUESTIONS[i][0], 'quick': got[3].get('quick'), 'shared': QUESTIONS[i][1]}
                     print(f"{'=' * 8} {i} {k}: {' '.join(v['stem'].split())}")
-                    tests = (v['quick'] or {}).get('tests')
-                    if not k and not tests or tests:  # what the statements are about
-                        print(*lines(v.get('shared'), '  '), *lines(v.get('body'), '  '), sep='\n')
+                    tests, above = (v.get('quick') or {}).get('tests'), [*lines(v.get('shared'), '  '), *lines(v.get('body'), '  ')]
+                    if above and (not k or tests or len(''.join(above)) < 300):  # what the statements are about, a row of numbers
+                        print(*above, sep='\n')
                     texts = [c if isinstance(c, str) else c.get('t') or c['alt'] for c in v['choices']]
                     print('  ' + ('\n  ' if tests or len(''.join(texts)) > 90 else '  ').join(f"{'①②③④⑤'[j]} {t}{' ✓' if j == v['answer'] - 1 else ''}" for j, t in enumerate(texts)))
-                    print('\n'.join(quick_lines(v['quick'])) if v['quick'] else '  no quick solution yet', '\n')
+                    print('\n'.join(quick_lines(v['quick'])) if v.get('quick') else '  no quick solution yet', '\n')
         return
     if cmd in ('show', 'blind', 'key'):
         ks = [int(a) for a in args if a.isdigit()]
@@ -332,4 +334,6 @@ def main(argv):
     json.dump(out, sys.stdout, ensure_ascii=False)
 
 
+if os.environ.get('PYTHONHASHSEED') != '0':  # a set of words has the same order in every run
+    os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, 'PYTHONHASHSEED': '0'})
 main(sys.argv[1:])

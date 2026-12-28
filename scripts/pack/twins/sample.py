@@ -87,7 +87,7 @@ def _(r):
         quick=quick(
             ['끝자리 계산', '과부족 계산'],
             '모든 줄에 10개씩 채우려면 [[10 - last]] + 10 + 10 = [[30 - last]]개가 모자라요.',
-            '남는 [[over]]개와 더하면 [[over + 30 - last]]개 차이, 한 줄에 10 − [[few]] = [[10 - few]]개 차이 → [[over + 30 - last]] ÷ [[10 - few]] = [[x]]줄',
+            '남는 [[over]]개와 더하면 [[over + 30 - last]]개 차이, 한 줄에 10 − [[few]] = [[10 - few]]개 차이 → ' + ('[[over + 30 - last]] ÷ [[10 - few]] = [[x]]줄' if few < 9 else '[[x]]줄'),
             '[[x]] × [[few]] + [[over]] = **[[n]]개**',
             sift=(lambda v: v % 10 == last, '10개씩 놓고 [[last]]개가 남으니 끝자리는 [[last]]이에요.'),
             tip='10개씩 놓는다는 조건은 답의 끝자리를 바로 알려 줘요. 계산하기 전에 보기부터 지워요.',
@@ -452,6 +452,7 @@ def _(r):
     flat = F(100 * (sum(c2) - sum(c)), sum(c))
     check(T + T * pct(x) == sum(b for a, b in zip(n2, c2) for _ in range(a)))
     teams = ['기획팀', '개발팀', '영업팀', '지원팀']
+    more = sorted((d for d in (a * b - k * m for a, b, k, m in zip(n2, c2, n, c)) if d), key=lambda d: d < 0)  # what grew comes first
     return Twin(
         x,
         near(*([wrong] if whole(wrong) else []), x - 3, x + 3, x - 5, x + 5, x - 10, x + 7, *([flat] if whole(flat) else []), must=int(whole(wrong)), lo=1),
@@ -465,7 +466,7 @@ def _(r):
         quick=quick(
             ['변화량법', '분수 환산법'],
             '2023년 총액 → ' + ' + '.join(f'[[n[{i}] * c[{i}]]]' for i in range(4)) + ' = [[T]]만 원',
-            '팀별로 달라진 양만 더해요 → ' + ' + '.join(f'([[n2[{i}] * c2[{i}] - n[{i}] * c[{i}]]])' if n2[i] * c2[i] < n[i] * c[i] else f'[[n2[{i}] * c2[{i}] - n[{i}] * c[{i}]]]' for i in range(4)) + ' = [[T2 - T]]만 원',
+            '팀별로 달라진 양만 더해요 → ' + ''.join((' − ' if d < 0 else ' + ' if i else '') + f'[[abs(more[{i}])]]' for i, d in enumerate(more)) + (' = [[T2 - T]]만 원' if len(more) > 1 else '만 원'),
             '[[T2 - T]] ÷ [[T]] = [[frac(pct(x))]] → **[[x]]%**',
             tip='증가율에는 올해 총액이 필요 없어요. 늘어난 양을 작년 총액으로 나누면 끝이에요.',
         ),

@@ -20,7 +20,7 @@ import textwrap
 from fractions import Fraction as F
 from math import comb, factorial, gcd, lcm, perm
 
-from sums import equations, ratios
+from sums import claims, equations, ratios
 
 __all__ = [
     'F', 'ODD', 'REST', 'Twin', 'about', 'above', 'approx', 'around', 'bottom', 'box', 'cancel', 'check', 'comb', 'cuts', 'dec', 'decimals', 'factorial', 'falling', 'frac', 'fracs', 'gcd', 'graphs', 'grid',
@@ -410,9 +410,16 @@ def shown(v, maths):
 # ---------------------------------------------------------------- particles after a number (20은, 24는)
 _SOUND = dict(zip('0123456789①②③④⑤ㄱㄴㄷㄹㅁㅂㅅㅇ', ('c', 'l', '', 'c', '', '', 'c', 'l', 'l', '', 'l', '', 'c', '', '', *'ccclcccc')))  # '' vowel, 'l' ㄹ, 'c' other consonants
 _PAIRS = [('은', '는'), ('이', '가'), ('을', '를'), ('과', '와'), ('으로', '로'), ('이라고', '라고'), ('이라는', '라는'), ('이라면', '라면'), ('이라', '라'), ('이나', '나'), ('이었', '였')]
-_OURS = [*_PAIRS, ('이에요', '예요')]
-PARTICLE = re.compile(r'^(\$?[’”\'\]]?)((?:은|는|이|가|을|를|과|와|으로|로|이라고|라고|이라는|라는|이라면|라면|이라|라|이나|나)(?=[\s,.)\]…]|$)|(?:이었|였)(?=[가-힣]))')
-OURS = re.compile(PARTICLE.pattern.replace(r'^(\$?', r'^(\$?(?:\*\*)?', 1).replace('|이나|나)', '|이나|나|이에요|예요)', 1))  # in texts that are not the book's
+_OURS = [*_PAIRS, ('이에요', '예요'), ('이라서', '라서')]
+_FORMS = '은|는|이|가|을|를|과|와|으로|로|이라고|라고|이라는|라는|이라면|라면|이라|라|이나|나'
+
+
+def _behind(marks, forms):
+    return re.compile(rf"^(\$?{marks})((?:{forms})(?=[\s,.)\]…?!:·]|$)|(?:과|와)(?=(?:의|는|도)[\s,.])|(?:으로|로)(?=(?:는|도|만|부터)[\s,.])|(?:이었|였)(?=[가-힣]))")
+
+
+PARTICLE = _behind(r"[’”'\]]?", _FORMS)
+OURS = _behind(r"""(?:\*\*)?[’”"'\]]?""", _FORMS + '|이에요|예요|이라서|라서')  # in texts that are not the book's
 
 
 def sound(text):
@@ -654,6 +661,9 @@ class graphs(Choices):
         for w in map(cells, self.wrong):
             if w != right and w not in wrong:
                 wrong.append(w)
+        if self.kind == 'pie' and sum(right) == 100 and (off_ := [w for w in wrong if sum(w) != 100]):
+            raise Wrong(f"graphs(…): the shares of a wrong chart make {float(sum(off_[0]))}, those of the right one 100")
+        wrong = [w for w in wrong if all(a == b or abs(a - b) * 100 >= max(map(abs, right)) for a, b in zip(w, right))]
         if len(wrong) < self.n - 1:
             raise Skip('too few wrong graphs')
         off = [{i % n for i, x in enumerate(w) if x != right[i]} for w in wrong]
@@ -1161,7 +1171,8 @@ def written_down(fn):
     except (OSError, TypeError, SyntaxError):
         return []
     said = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'say' and len(n.args) > 1]
-    return [f'{ast.unparse(n.args[0])[:40]}…' for n in said if isinstance(n.args[1], ast.Constant)]
+    plan = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and getattr(n.value.func, 'attr', '') == 'odd' for t in n.targets if isinstance(t, ast.Name)}
+    return [f'{ast.unparse(n.args[0])[:40]}…' for n in said if isinstance(n.args[1], ast.Constant) or plan & {x.id for x in ast.walk(n.args[1]) if isinstance(x, ast.Name)}]
 
 
 def sets_of(right, letters, sizes, place, rng):
@@ -1377,6 +1388,9 @@ class Maker:
         x = self.tw.says[i]
         parts = [by_truth(t, x.truth) for t in ([x.why] if isinstance(x.why, str) else x.why)]
         said = fill(' '.join(parts), self.tw.env, True).translate(BACK).strip()
+        for what, ok in claims(said, self.tw.let):
+            if not ok:
+                self.problems.add(f'statement {i + 1}: this does not hold as it is printed: {what}')
         if m := (WRONG if x.truth else RIGHT).search(WRONG.sub('', said) if not x.truth else said):
             self.problems.add(f"statement {i + 1} is {'true' if x.truth else 'false'}, but its explanation says {m[0]!r}: {{옳은|옳지 않은}}")
         return parts
@@ -1447,6 +1461,8 @@ class Maker:
         if v is None:
             where = (s[max(0, m.start() - 8) : m.start()] + '⟪' + lit + '⟫' + s[m.end() : m.end() + 6]).translate(BACK)
             self.kept.setdefault(key.text, []).append(where)
+            if self.where.startswith(('sol', 'tip')) and TIME.match(s, m.end()) and re.search(r'(?:해|연도|시기|시점|달|분기|때)(?:는|은|이|가)\s*$', s[: m.start()]):
+                self.doubt.append((s[max(0, m.start() - 24) : m.start()] + '⟪' + lit + '⟫' + s[m.end() : m.end() + 14]).translate(BACK))
             self.kept_in.setdefault((tidy(lit), self.where.startswith(('sol', 'tip')), bool(COUNTED.match(s, m.end()))), where)
             return lit
         key.units.add(unit(s[m.end() :], maths))
@@ -1636,6 +1652,11 @@ class Maker:
         for name, blocks in out.items():
             if name in ('body', 'shared', 'sol', 'tip') and not tw.pictures and any(not self.fine(b, name) for b in self.images(blocks)):
                 self.problems.add(f"{name} has a picture with the numbers of the book: leave it out (new='…'), or say in pictures='…' why it still fits")
+        for name in ('sol', 'tip'):
+            for b in self.images(out.get(name)):
+                if b.get('data') and b['id'] not in tw.drop and tw.pictures and not self.base:
+                    self.warn_picture = True
+                    self.hints.add(f"{name}: the picture {b['id']} has numbers of its own, and pictures='{tw.pictures}' keeps it: do they still fit?")
         for key, v in self.nums + self.keep:
             if self.unused and v is None and key.text in self.unused:
                 self.unused -= {key.text} if key.used else set()
@@ -1654,6 +1675,7 @@ class Maker:
                     if b['k'] == 'chart' and re.search(r'\[\[|\]\]', b.get(f, '')):
                         self.problems.add(f'chart {b.get("title", "")!r}: [[…]] does not work inside charts={{…}}, use an f-string')
         out['choices'], out['graphs'], out['answer'] = self.texts, self.graphs, answer
+        self.asked = out
         out['quick'] = tw.quick and self.quick(tw.quick, values, answer)
         return {k: v for k, v in out.items() if v is not None}
 
@@ -1661,21 +1683,55 @@ class Maker:
     def quick(self, q, values, answer):
         changed = {k.number for k, v in self.nums if v is not None and not k.fraction and like(k.number, v) != k.number} | {x for x in self.gone if len(x) > 2}
         done = Written(q, self.tw.env, self.tw.let, changed, self.base, self.problems, self.hints)
+        self.left, first = [*range(len(values))], None
+        if q.sift:  # before the steps: what it excludes is no news later
+            test, why = q.sift
+            if (what := self.sifted(test, values, answer)) and len(self.left) < len(values) - 1:
+                first = done.text(why, 'sift') + what
+            elif what:
+                self.left = [*range(len(values))]  # one choice less is not worth a line of its own
         out = {'ways': q.ways, 'steps': [s for b in q.steps for s in (self.cuts(done, answer - 1, b) if isinstance(b, Cuts) else [done.block(b)])]}
         if self.tw.says is not None:
             if none := [i + 1 for i, x in enumerate(self.tw.says) if not x.quick]:
                 self.problems.add(f'quick: say(…, quick=…) is missing for statement {none}')
                 return None
             out['tests'] = self.tests(done)
-        elif not q.steps or not isinstance(out['steps'][-1], str) or not shows(out['steps'][-1], self.texts[answer - 1], MARKS[answer - 1], self.plotted):
+        elif not q.steps or not isinstance(out['steps'][-1], str) or not shows(' '.join(re.findall(r'\*\*(.+?)\*\*', out['steps'][-1])) or out['steps'][-1], self.texts[answer - 1], MARKS[answer - 1], self.plotted):
             self.problems.add(f'quick: the last step has to come to the answer, {self.texts[answer - 1]!r}')
-        if q.sift:
-            test, why = q.sift
-            if what := self.tw.env['sifted'](test):
-                out['sift'] = done.text(why, 'sift') + what
+        if first:
+            out['sift'] = first
         if q.tip:
             out['tip'] = done.text(q.tip, 'tip')
+            for m in re.finditer(rf'보기에(?:도|는|서)?\s?(?:있는\s)?({NUM})', out['tip']):
+                if value_of(m[1]) not in [value_of(x[0]) for t in self.texts for x in NUMBER.finditer(t)]:
+                    self.problems.add(f'quick, tip: {m[0]} is not among the choices of this version: near(…, must=…)')
+            seen = lambda t: {(value_of(m[1]), value_of(m[2])) if '\\' in m[0] else value_of(m[0]) for m in SCAN.finditer(t) if m[0] != '$'}
+            told = seen(self.texts[answer - 1]) if self.tw.says is None else set()
+            there = len(told) == 1 and told <= seen(out['tip'])
+            if self.base:
+                self.spec['tip names the answer'] = there
+            elif there and not self.spec.get('tip names the answer') and (isinstance(x := next(iter(told)), tuple) or x > 9):
+                self.hints.add(f"quick, tip: it names the answer here, {self.texts[answer - 1]}, but not with the numbers of the book: is it still true?")
         done.end()
+        if not self.tw.only and any(isinstance(t, str) and re.search(r'보기(?:에서| 중에서| 중)\s?\[\[right\]\]\s?뿐', t) for t in [*q.steps, q.tip, q.sift and q.sift[1]]):
+            self.problems.add('quick: 보기에서 [[right]]뿐 needs only=test, or [[sifted(test)]]')
+        words = []
+        walk([self.asked.get(k) for k in ('stem', 'body', 'shared') if self.asked.get(k)], lambda t, p: words.append(t) or t)
+        num = lambda v: re.sub(r'[^\d.]', '', v.translate(BACK))
+        for s in out['steps']:
+            if isinstance(s, dict) and s.get('k') == 'lever':
+                for one, other in (s['ends'], s['ends'][::-1]):
+                    n = not re.search(r'\d', one['n'].translate(BACK)) and re.escape(one['n'])
+                    near_ = n and re.findall(n + r'[^\d,.]{0,12}?(\d+(?:\.\d+)?)\s?%', ' '.join(words))
+                    if near_ and num(one['v']) not in near_ + re.findall(r'(\d+(?:\.\d+)?)\s?%(?:의|인|짜리)[^\d,.]{0,8}?' + n, ' '.join(words)) and num(other['v']) in near_:
+                        self.problems.add(f"quick, lever: in the question {one['n']} stands before {near_[0]}%, not {one['v'].translate(BACK)}: names turned round?")
+        for t in [out.get('sift'), *(s for s in out['steps'] if isinstance(s, str))]:
+            m = t and re.search(rf'([^.]*?)({NUM})의 배수(?:예요|이에요)\. 보기(?:에서|가) ([①-⑤](?:, [①-⑤])*)', t.replace('**', ''))
+            if not m or re.search(r'의 배수|[+−]|빼|뺀|더하|더한|합|차이|나머지|곧', m[1]):  # it may be another number that is a multiple
+                continue
+            fit = [MARKS[i] for i, v in enumerate(values) if isinstance(v, (int, F)) and v % value_of(m[2]) == 0]
+            if fit != m[3].split(', '):
+                self.problems.add(f"quick: {m[0]!r}, but the multiples are {', '.join(fit)}")
         if self.base:
             told = [s for s in out['steps'] if isinstance(s, str)]
             if len(told) > 5:
@@ -1688,11 +1744,12 @@ class Maker:
 
     def sifted(self, test, values, answer):
         """[[sifted(test)]] in a step of a quick solution, right after the sentence that gives the reason: ' 보기에서 ③뿐이에요.', ' 보기가
-        ②, ④로 줄어요.', or nothing where no choice is excluded"""
-        left = [MARKS[i] for i, v in enumerate(values) if passes(test, v)]
+        ②, ④로 줄어요.', or nothing where no choice is excluded that was left before"""
+        before, self.left = self.left, [i for i in self.left if passes(test, values[i])]
+        left = [MARKS[i] for i in self.left]
         if MARKS[answer - 1] not in left:
             self.problems.add('quick: the right choice does not pass the test of sift= or sifted(…)')
-        return '' if len(left) == len(values) else f' 보기에서 {left[0]}뿐이에요.' if len(left) == 1 else f" 보기가 {', '.join(left)}{particle('로', left[-1]) if left else ''} 줄어요."
+        return '' if len(left) == len(before) else f' 보기에서 {left[0]}뿐이에요.' if len(left) == 1 else f" 보기가 {', '.join(left)}{particle('로', left[-1]) if left else ''} 줄어요."
 
     def tests(self, done):
         """one line for each statement, the cheap ones first; `end`: here the answer is known, the rest need not be looked at"""
@@ -1703,6 +1760,8 @@ class Maker:
         for k_, i in enumerate(order, 1):
             x, hit = says[i], i in self.right
             line = {'m': self.mark(i).strip('.) '), 't': done.text(by_truth(x.quick, x.truth), f'statement {i + 1}'), 'ok': x.truth}
+            if re.search('틀려요|틀렸|아니에요|옳지 않' if x.truth else '맞아요|맞네요|옳아요', line['t']):
+                self.problems.add(f"quick, statement {i + 1} is {'true' if x.truth else 'false'}, but its line says {line['t'][-20:]!r}")
             if hit and not sets:
                 line['hit'] = True
             if sets and not found:
@@ -1748,6 +1807,11 @@ class Maker:
             if not marks:
                 raise Wrong(f"steps(…): no sentence for a column in which {', '.join(MARKS[i] for i in left)} differ")
             left = [i for i in left if MARKS[i] not in marks]
+            said = fill(hows[k], self.tw.env, True).translate(BACK)
+            there = {abs(value_of(m[0])) for m in NUMBER.finditer(said)}
+            col = columns[a][k]
+            if not self.base and not any(abs(exact(v)) in there for v in (col if isinstance(col, tuple) else [col])):
+                self.problems.add(f'steps(…): {said!r} does not come to the value of the right chart, {col}')
             yield k, ', '.join(marks) + particle('을', marks[-1])
 
     def steps(self, a, hows, among=None):
@@ -1883,10 +1947,21 @@ class Written:
         if m := re.search(rf'[{MARKS}]', s):
             self.problems.add(f'quick, {where}: {m[0]} is the place of a choice, and places change: [[right]], [[at(value)]], [[places(test)]], [[mark(n)]]')
         s = s.translate(BACK)
+        if '[[' in s or ']]' in s:
+            self.problems.add(f'quick, {where}: [[…]] inside of what a [[…]] gives is not worked out: join the texts outside of it')
+        if m := re.search(r'\$[^$]*[\^_]\d\d[^$]*\$', s):
+            self.problems.add(f'quick, {where}: more than one sign raised or lowered needs {{…}}: {m[0]}')
         found, rest = ratios(s, self.let)
-        for what, ok in found + equations(rest, self.let):
+        for what, ok in found + equations(rest, self.let, strict=True) + claims(s, self.let):
             if not ok:
                 self.problems.add(f'quick, {where}: this does not hold: {what}')
+        for m in re.finditer(r'\[\[((?:at|places)\()', t):
+            if (j := _end(t, m.start(1))) is not None and eval(t[m.start(1) : j], self.env) == '':
+                self.problems.add(f'quick, {where}: [[{t[m.start(1) : j]}]] is no choice in this version: near(…, must=…), or the sentence only where it is one')
+        if m := re.search(r'(?<![\d)}\]])(?<![\d)}\]] )−(?:\d[\d,.]*|\$?\\frac\{\d+\}\{\d+\})\$?[가-힣%a-zA-Z]{0,4}\s?(?:더 )?(?:늘|줄|증가|감소|많|적|크|작)', s):
+            self.problems.add(f'quick, {where}: a value below zero with a word for the direction: …{m[0]}…')
+        if re.search(r'(?<![\d.,])\d+ : \d+(?![\d.,])', re.sub(r'\[\[.*?\]\]', '', t)) or re.search(r'\\frac\{\d+\}\{\d+\}', re.sub(r'\[\[.*?\]\]', '', t)):
+            self.base and self.hints.add(f'quick, {where}: a ratio or a fraction written in figures is the same in every version: should it be worked out? {t[:60]}')
         if s.count('$') % 2 or (m := re.search(r'\\[A-Za-z]+', re.sub(r'\$[^$]*\$', '', s))):
             self.problems.add(f"quick, {where}: maths outside of $…$: …{m[0] if s.count('$') % 2 == 0 else '$'}…")
         if self.base and (m := re.search(r'\S*(?<![보마])다[.!](?=\s|$)', s)):

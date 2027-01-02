@@ -63,6 +63,7 @@ Shared pieces that one owner makes and others use (their props are fixed):
 - XP: right 4, tried 1, a wrong one answered right later +2, set of 5 or more +5, games 4 per started minute,
   alphabet 1 per 4 right answers (`src/lib/gamify.ts`). A finished session puts one snack on the tray
   (`nextFood`). A day counts for the streak after 3 questions, 1 game or 20 letters.
+  Every 5 days of a streak earn one protection on the day itself, up to 2.
 - The study day ends at 04:00 in Seoul (`src/lib/dates.ts`). Never use local dates.
 - Question ids are for ever. Every screen must cope with an id whose pack is not installed.
 

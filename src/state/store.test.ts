@@ -40,6 +40,19 @@ describe('store', () => {
     expect(saved).not.toHaveProperty('hydrated');
   });
 
+  it('gives everybody from before one protection, once, and nobody else', () => {
+    const old = { ...s().snapshot(), settings: { ...s().settings, onboarded: true } };
+    const { gift: _, ...streak } = { ...old.stats.streak, current: 5, freezes: 2 };
+    const m = migrate({ ...old, stats: { ...old.stats, streak } });
+    expect(m.stats.streak).toMatchObject({ current: 5, freezes: 3, gift: 'new' });
+    expect(migrate(m).stats.streak.freezes).toBe(3);
+    useStore.setState(m);
+    s().closeGift();
+    expect(migrate(s().snapshot()).stats.streak).toMatchObject({ freezes: 3, gift: 'seen' });
+    expect(migrate(null).stats.streak).toMatchObject({ freezes: 1, gift: 'none' });
+    expect(migrate(old).stats.streak).toMatchObject({ freezes: 1, gift: 'none' }); // new since then
+  });
+
   it('smooths letter times over right answers only', () => {
     s().recordLetter('a2n', 'K', true, 2000);
     s().recordLetter('a2n', 'K', false, 9000);

@@ -9,18 +9,18 @@ import { greeting, planOf } from '../home/plan';
 import { PlanList } from '../home/PlanList';
 import { useNow, useScrollTop } from '../home/useNow';
 import { formatKoDate, kstHour } from '../lib/dates';
-import { dayXp, liveStreak, TIERS } from '../lib/gamify';
+import { dayXp, FREEZE_EVERY, liveStreak, TIERS } from '../lib/gamify';
 import { useStudyDay } from '../lib/platform';
 import { backupReminder } from '../me/backup';
 import { useLibrary } from '../pack/library';
 import { PackNotice } from '../packui/PackNotice';
 import { TodayPet } from '../petui/TodayPet';
-import { useStore } from '../state/store';
+import { persistNow, useStore } from '../state/store';
 
 function Header({ day }: { day: string }) {
   const now = useNow();
-  const { streak, days } = useStore((s) => s.stats);
-  const { current, doneToday } = liveStreak(streak, days, day);
+  const streak = useStore((s) => s.stats.streak);
+  const { current, doneToday } = liveStreak(streak, day);
   return (
     <header className="hm-head">
       <div className="grow">
@@ -34,6 +34,34 @@ function Header({ day }: { day: string }) {
         </a>
       )}
     </header>
+  );
+}
+
+/** Protections came only after the end of a week: an apology, and one for everybody who was there then (migrate()). */
+function GiftNotice() {
+  const show = useStore((s) => s.stats.streak.gift === 'new');
+  const close = useStore((s) => s.closeGift);
+  if (!show) return null;
+  return (
+    <section className="card hm-gift" aria-label="보호권 선물">
+      <Icon name="shield" />
+      <div className="grow">
+        <h2 className="h3">보호권 1개를 선물로 드렸어요</h2>
+        <p className="small">
+          연속 5일을 채워도 보호권이 바로 생기지 않아 혼란을 드렸어요. 미안해요. 이제 연속 {FREEZE_EVERY}일을 채울 때마다 그날 바로 1개가 생겨요.
+        </p>
+        <button
+          type="button"
+          className="btn small"
+          onClick={() => {
+            close();
+            void persistNow();
+          }}
+        >
+          확인
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -123,6 +151,7 @@ export default function Today() {
     <div className="stack hm">
       {/* key: the greeting belongs to the new day too */}
       <Header key={day} day={day} />
+      <GiftNotice />
       <TodayPet />
       <Goal day={day} />
       <ResumeCard />

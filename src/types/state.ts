@@ -116,12 +116,15 @@ export interface Streak {
   current: number;
   longest: number;
   lastDay: DayKey | null;
-  /** earned streak protection (max 2) */
+  /** streak protections: earned ones up to 2, a gift on top */
   freezes: number;
   /** days covered by a protection */
   frozenDays: DayKey[];
-  /** Monday of the last week already evaluated for a protection reward */
-  weekChecked?: DayKey;
+  /**
+   * The one protection given to everybody who used the app before 2027-01, when protections came late: 'new' = given, the
+   * notice on 오늘 is still to be read. Absent in records from before. Lies here because older versions keep it.
+   */
+  gift?: 'none' | 'new' | 'seen';
 }
 
 export interface Stats {

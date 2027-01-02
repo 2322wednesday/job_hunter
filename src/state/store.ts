@@ -75,6 +75,11 @@ export function migrate(raw: Partial<PersistedState> | null | undefined): Persis
   if (!Object.hasOwn(TIERS, settings.goalTier)) settings.goalTier = base.settings.goalTier;
   const totalXp = raw.stats?.totalXp;
   const streak = { ...base.stats.streak, ...raw.stats?.streak };
+  // once per learner: the saved records say that it was given
+  if (settings.onboarded && !raw.stats?.streak?.gift) {
+    streak.freezes += 1;
+    streak.gift = 'new';
+  }
   return {
     ...base,
     ...raw,
@@ -133,6 +138,8 @@ export interface AppStore extends PersistedState {
   recordLetter(dir: AbcDir, letter: string, ok: boolean, ms: number): void;
   /** keeps the better sprint; true when it is a new best */
   recordSprint(key: string, ok: number): boolean;
+  /** the notice about the given protection was read */
+  closeGift(): void;
   namePet(name: string): void;
   /** the celebration of `stage` was shown */
   markPetSeen(stage: number): void;
@@ -217,10 +224,14 @@ export const useStore = create<AppStore>()((set, get) => ({
     let events: StreakEvent[] = [];
     if (!d.qualified && d.n[module] >= QUALIFY[module]) {
       d.qualified = true;
-      ({ streak, events } = touchStreak(streak, days, today));
+      ({ streak, events } = touchStreak(streak, today));
     }
     set({ stats: { ...s.stats, totalXp: s.stats.totalXp + xp, days, streak } });
     return events;
+  },
+
+  closeGift() {
+    set((s) => ({ stats: { ...s.stats, streak: { ...s.stats.streak, gift: 'seen' } } }));
   },
 
   recordQuestion(qid, a) {

@@ -5,7 +5,7 @@ import { ProgressBar } from '../components/ui';
 import { useScrollBack } from '../apt/hub/visit';
 import { FIRST_WORDS } from '../apt/hub/words';
 import { formatScore, gameOf } from '../games/registry';
-import { FREEZE_WEEK_DAYS, levelFor, liveStreak, MAX_FREEZES, TIERS } from '../lib/gamify';
+import { FREEZE_EVERY, levelFor, liveStreak, MAX_FREEZES, TIERS } from '../lib/gamify';
 import { koDuration, useStudyDay } from '../lib/platform';
 import { inReview } from '../lib/review';
 import { link, type Route } from '../lib/router';
@@ -38,7 +38,7 @@ function Streak({ day }: { day: string }) {
   const stats = useStore((s) => s.stats);
   const goal = TIERS[useStore((s) => s.settings.goalTier)].xp;
   const { streak } = stats;
-  const { current, freezes } = liveStreak(streak, stats.days, day);
+  const { current, freezes } = liveStreak(streak, day);
   const weeks = useMemo(() => heatWeeks(stats.days, stats.streak.frozenDays, day, goal), [stats, day, goal]);
   return (
     <section className="card">
@@ -58,7 +58,8 @@ function Streak({ day }: { day: string }) {
         </div>
       </dl>
       <p className="small muted">
-        쉬는 날에는 보호권이 저절로 쓰여 기록이 이어져요. 한 주에 {FREEZE_WEEK_DAYS}일 연습하면 하나 생기고 {MAX_FREEZES}개까지 모여요.
+        쉬는 날에는 보호권이 저절로 쓰여 기록이 이어져요. 연속 {FREEZE_EVERY}일을 채울 때마다 그날 바로 하나 생기고 {MAX_FREEZES}개까지 모여요.
+        {freezes > MAX_FREEZES && ' 선물로 받은 보호권은 더 가질 수 있어요.'}
       </p>
       <Heatmap weeks={weeks} />
     </section>

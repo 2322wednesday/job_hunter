@@ -1,55 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import type { DayStats } from '../types/state';
-import { emptyStats, levelFor, liveStreak, normDay, touchStreak } from './gamify';
+import { emptyStats, levelFor, liveStreak, touchStreak } from './gamify';
 import { addDays } from './dates';
-
-const q = (): DayStats => normDay({ qualified: true });
 
 describe('streak', () => {
   it('starts, extends, and counts a day once', () => {
     let s = emptyStats().streak;
-    const days: Record<string, DayStats> = {};
     for (const d of ['2026-12-21', '2026-12-22', '2026-12-23']) {
-      days[d] = q();
-      ({ streak: s } = touchStreak(s, days, d));
+      ({ streak: s } = touchStreak(s, d));
     }
     expect(s.current).toBe(3);
-    expect(touchStreak(s, days, '2026-12-23').events).toEqual([]);
+    expect(touchStreak(s, '2026-12-23').events).toEqual([]);
   });
   it('bridges missed days with protections, then starts again without punishing the best', () => {
-    let s = { ...emptyStats().streak, current: 9, longest: 9, lastDay: '2026-12-15', freezes: 1, weekChecked: '2026-12-07' };
-    expect(liveStreak(s, {}, '2026-12-17')).toEqual({ current: 9, doneToday: false, freezes: 1 });
-    const r = touchStreak(s, {}, '2026-12-17');
-    expect(r.streak).toMatchObject({ current: 10, freezes: 0, frozenDays: ['2026-12-16'] });
+    let s = { ...emptyStats().streak, current: 7, longest: 7, lastDay: '2026-12-15', freezes: 1 };
+    expect(liveStreak(s, '2026-12-17')).toEqual({ current: 7, doneToday: false, freezes: 1 });
+    const r = touchStreak(s, '2026-12-17');
+    expect(r.streak).toMatchObject({ current: 8, freezes: 0, frozenDays: ['2026-12-16'] });
     s = r.streak as typeof s;
-    expect(liveStreak(s, {}, '2026-12-19').current).toBe(0);
-    const again = touchStreak(s, {}, '2026-12-20');
-    expect(again.streak).toMatchObject({ current: 1, longest: 10 });
+    expect(liveStreak(s, '2026-12-19').current).toBe(0);
+    const again = touchStreak(s, '2026-12-20');
+    expect(again.streak).toMatchObject({ current: 1, longest: 8 });
   });
-  it('shows what the next exercise will say: a week that just ended has earned a protection', () => {
-    const days: Record<string, DayStats> = {};
-    let s = { ...emptyStats().streak, freezes: 0 };
-    for (let i = 0; i < 6; i++) {
-      const d = addDays('2026-12-14', i); // Monday to Saturday
-      days[d] = q();
-      ({ streak: s } = touchStreak(s, days, d));
+  it('earns a protection on every fifth day itself, whatever weekday it began, up to two', () => {
+    for (let k = 0; k < 7; k++) {
+      let s = emptyStats().streak;
+      const earned: number[] = [];
+      for (let i = 0; i < 15; i++) {
+        const r = touchStreak(s, addDays('2026-12-28', k + i));
+        s = r.streak;
+        if (r.events.some((e) => e.type === 'freeze-earned')) earned.push(i + 1);
+      }
+      expect(earned).toEqual([5]); // it began with one
+      expect(s).toMatchObject({ current: 15, freezes: 2 });
     }
-    const monday = '2026-12-21';
-    expect(liveStreak(s, days, monday)).toEqual({ current: 6, doneToday: false, freezes: 1 });
-    expect(s.freezes).toBe(0); // looking changes nothing
-    expect(touchStreak(s, days, monday).streak.current).toBe(7);
-    expect(liveStreak(s, days, addDays(monday, 1)).current).toBe(0);
   });
-  it('a full week earns one protection, once, up to two', () => {
-    const days: Record<string, DayStats> = {};
-    let s = { ...emptyStats().streak, freezes: 0 };
-    for (let i = 0; i < 28; i++) {
-      const d = addDays('2026-11-02', i); // a Monday
-      days[d] = q();
-      ({ streak: s } = touchStreak(s, days, d));
-    }
-    expect(s.current).toBe(28);
-    expect(s.freezes).toBe(2);
+  it('a given one may lie above two and is not lost', () => {
+    const s = { ...emptyStats().streak, current: 4, lastDay: '2026-12-31', freezes: 3 };
+    expect(touchStreak(s, '2027-01-01').streak).toMatchObject({ current: 5, freezes: 3 });
   });
 });
 

@@ -47,6 +47,17 @@
   align-items: center;
   gap: 12px;
 }
+.hm-gift {
+  display: flex;
+  gap: 12px;
+}
+.hm-gift > svg {
+  flex: none;
+  color: var(--apt-ink);
+}
+.hm-gift p {
+  margin: 4px 0 12px;
+}
 .hm-backup:active {
   background: var(--surface);
 }
